@@ -16,3 +16,5 @@ out/
 settings.json*
 recovery.json
 *-dpi5.json
+
+/telemetry/target/

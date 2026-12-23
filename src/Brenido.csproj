@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>2.5.0</Version>
-    <ApplicationIcon>BraBor.ico</ApplicationIcon>
-    <Product>BraBor</Product>
-    <Description>BraBor</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Version>4.0.0</Version>
+    <ApplicationIcon>Brenido.ico</ApplicationIcon>
+    <Product>Brenido</Product>
+    <Description>Brenido</Description>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <OutputType>WinExe</OutputType>
@@ -19,9 +20,13 @@
     <PackageReference Include="HidSharp" Version="2.6.4" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="System.Management" Version="10.0.0" />
-    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <Content Include="../telemetry/target/release/brenido_metrics.dll" Link="brenido_metrics.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <Resource Include="Brenido.ico" />
     <EmbeddedResource Include="SmbusPIIX4.bin" LogicalName="piix4" />
   </ItemGroup>
+  <Target Name="BuildRust" BeforeTargets="PrepareForBuild">
+    <Exec Command="cargo build --manifest-path ../telemetry/Cargo.toml --release --locked" />
+  </Target>
 </Project>

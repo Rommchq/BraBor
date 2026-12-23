@@ -17,7 +17,7 @@ sealed class RoomLamp:IDisposable
     GattDeviceService service;
     GattCharacteristic characteristic;
     volatile Strip scene;
-    internal volatile Color[] Screen;
+
     internal volatile bool Enabled;
     internal volatile string Status="Пауза";
     internal int Writes;
@@ -85,8 +85,8 @@ sealed class RoomLamp:IDisposable
             while(!token.IsCancellationRequested)
             {
                 var style=scene;
-                var screen=Screen;
-                if(!Enabled || (screen==null&&style==null))
+
+                if(!Enabled || style==null)
                 {
                     if(device!=null)Disconnect();
                     Status="Пауза";sent=null;
@@ -105,7 +105,7 @@ sealed class RoomLamp:IDisposable
                             throw new IOException("Нет связи");
                         continue;
                     }
-                    Color next=screen!=null?screen[6+slot]:style.At(Strip.Now,slot);
+                    Color next=style.At(Strip.Now,slot);
                     next=SyncLighting.Scale(next,Level);
                     if(next!=sent)
                     {
@@ -120,8 +120,8 @@ sealed class RoomLamp:IDisposable
                         if(Status!="Подключена")Audit.Write($"Raingel {slot+1} · RGB отправлен");
                         Status="Подключена";
                     }
-                    applied=screen==null?style:null;
-                    await Task.Delay(screen==null&&style?.Mode==1?220:120,token);
+                    applied=style;
+                    await Task.Delay(style?.Mode==1?220:120,token);
                 }
                 catch(Exception e) when(!token.IsCancellationRequested)
                 {

@@ -1,39 +1,30 @@
-<h1 align="center">BraBor</h1>
-<p align="center">Подсветка в цвет экрана, микшер приложений и заряд устройств в трее Windows.</p>
+<p align="center"><img src="docs/BD.png" alt="BD" width="82" height="82"></p>
+<h1 align="center">BRENIDO</h1>
+<p align="center">Подсветка, звук и мониторинг ПК в одном окне для Windows 11</p>
 
 <p align="center">
-  <a href="https://github.com/Rommchq/BraBor/releases/latest/download/BraBor-Setup.exe"><img src="docs/download.svg" width="286" alt="Скачать BraBor-Setup.exe"></a>
+  <a href="https://github.com/Rommchq/BRENIDO/releases/latest/download/Brenido-Setup.exe"><img src="docs/download.svg" width="286" alt="Скачать BRENIDO для Windows x64 — EXE"></a>
 </p>
 <p align="center">
-  Windows 11 x64 · 7,8 МБ · <a href="docs/guide.md">Установка и совместимость</a> · <a href="https://github.com/Rommchq/BraBor/releases">Все версии</a>
+  <a href="https://github.com/Rommchq/BRENIDO/releases/latest/download/Brenido-Offline.exe">Установщик с .NET</a> ·
+  <a href="docs/guide.md">Установка и совместимость</a> ·
+  <a href="https://github.com/Rommchq/BRENIDO/releases">Все версии</a>
 </p>
 
-![Режим «Зоны» с отдельными цветами для корпуса, памяти, клавиатуры и двух ламп](docs/screen.png)
+![Главное окно BRENIDO в графитовой теме](docs/overview.png)
 
-<table>
-<tr>
-<td width="58%" valign="middle">
+### Быстрый доступ из трея
 
-**Подсветка ПК и ламп**
+Проверяйте заряд мыши и наушников, выбирайте аудиовыход и меняйте громкость отдельных приложений.
 
-Выберите общий цвет, «Дыхание» или «Волну». В режиме «Кино» свет повторяет оттенок кадра, а в «Зонах» каждое устройство получает цвет со своей части экрана.
+### Система и монитор
 
-**Звук и заряд в трее**
+Следите за загрузкой процессора, расходом памяти, сетью и видеокартой NVIDIA. В списке процессов видно, какие приложения используют больше ресурсов. Параметры монитора доступны через DDC/CI.
 
-Нажмите значок рядом с часами, чтобы приглушить игру, прибавить музыку или проверить заряд мыши и наушников.
+### Подсветка ПК и ламп
 
-**Профили**
+Выберите цвет и эффект для совместимых устройств. В режиме «Дыхание» можно настроить длительность цикла, минимальную яркость и плавность переходов.
 
-Сохраните громкость, яркость монитора и цвет подсветки. Для громкости можно задать расписание или выбрать приложение.
+![Палитра, пресеты и настройки эффекта «Дыхание»](docs/lights.png)
 
-</td>
-<td width="42%" align="center"><img src="docs/tray.png" width="360" alt="Микшер и батареи в трее"></td>
-</tr>
-</table>
-
-<p align="center">
-  <img src="docs/lights.png" width="49%" alt="Палитра, пресеты и эффекты">
-  <img src="docs/sound.png" width="49%" alt="Громкость приложений и микрофона">
-</p>
-
-На скриншотах показаны демонстрационные данные. Для работы нужен [.NET Desktop Runtime 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0). Установщик без цифровой подписи.
+<sub>На снимках показаны демонстрационные данные. Windows 11 22H2 или новее, x64. Для обычного установщика нужен .NET Desktop Runtime 10 x64. Оба установщика без цифровой подписи.</sub>

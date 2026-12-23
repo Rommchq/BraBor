@@ -18,12 +18,6 @@ public class AcceptanceCases
     [InlineData(3400, 0)]
     [InlineData(3900, 70)]
     public void Lightspeed(int mv, int expected) => Assert.Equal(expected, Receiver.Estimate(mv));
-    [Theory]
-    [InlineData(0, true)]
-    [InlineData(22, true)]
-    [InlineData(7, false)]
-    [InlineData(21, false)]
-    public void Overnight(int hour, bool ok) => Assert.Equal(ok, Rule.Within(new(hour, 0), new(22, 0), new(7, 0)));
     [Fact]
     public void Hysteresis()
     {

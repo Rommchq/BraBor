@@ -30,6 +30,7 @@ static class SyncLighting
 partial class Shell
 {
     bool syncing;
+    string lastMouseColor;
     readonly Dictionary<string,string> syncLog=new();
     TextBlock syncInfo;
     Strip[] initialLamps;
@@ -49,20 +50,31 @@ partial class Shell
             syncInfo.Text=string.Join("\n",syncLog.Select(x=>x.Key+"    "+x.Value));
         }
         RefreshStatus();
+        int scope=generation;
+        bool? pending=null;
+        var debounce=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};
+        void Queue(bool undo){
+            pending=undo;debounce.Stop();debounce.Start();
+        }
+        debounce.Tick+=(_,_)=>{
+            if(exit||scope!=generation){debounce.Stop();return;}
+            if(syncing||changingKeyboard||body.IsMouseCaptureWithin)return;
+            debounce.Stop();
+            if(pending is bool undo){pending=null;Run(undo);}
+        };
         async void Run(bool undo)
         {
-            if(syncing || changingKeyboard || applying)return;
+            if(syncing || changingKeyboard)return;
             if(!undo && !Valid(hex.Text)){Status("Введите цвет #RRGGBB",true);return;}
             string value=hex.Text;
             var raw=undo?Colors.Black:(Color)ColorConverter.ConvertFromString(value);
             int percent=(int)Math.Round(level.Value);
             var scaled=SyncLighting.Scale(raw,percent);
             var strip=effect.Output(scaled,percent);
-            RememberScreen(false);
+            var choice=new EffectSelection{Mode=effect.Mode,Speed=effect.Speed,Period=effect.Period,Floor=effect.Floor,Curve=effect.Curve};
             initialLamps??=[..cfg.LampScenes];
             syncing=true;
-            System.Windows.Input.Keyboard.ClearFocus();
-            body.IsHitTestVisible=false;nav.IsHitTestVisible=false;
+
             Status("Применяем…");
             syncLog.Clear();
             async Task Step(string name,Func<Task<string>> job)
@@ -76,7 +88,11 @@ partial class Shell
             }
             try
             {
-                if(!undo){cfg.Hex=value;cfg.Level=percent;cfg.Save();}
+                await memoryReady;
+                if(!undo){
+                    cfg.Hex=value;cfg.Level=percent;cfg.Effect=choice.Mode;cfg.Speed=choice.Speed;
+                    cfg.PeriodMs=choice.Period;cfg.Floor=choice.Floor;cfg.Curve=choice.Curve;cfg.Save();
+                }
                 Audit.Write($"Пресет режим {strip.Mode}, скорость {strip.Speed}, #{scaled.ToString()[3..]}");
                 var lampTasks=new List<Task>();
                 for(int i=0;i<2;i++)
@@ -89,35 +105,44 @@ partial class Shell
                     lampTasks.Add(Step(lampNames[id],()=>room[id].Apply(style)));
                 }
                 cfg.Save();
-                var mouse=Step("HATOR",()=>SyncLighting.Mouse(undo?"restore":scaled.ToString()[3..],s=>Pulsar.Indicator(s),()=>Task.Delay(1000)));
+                bool Found(string code)=>physical.Any(i=>i.Interface==code)||inventory.Any(s=>s.Contains(code,StringComparison.OrdinalIgnoreCase));
+                string mouseColor=undo?"restore":scaled.ToString()[3..];
+                var mouse=!Found("379A&PID_3901")||(!undo&&lastMouseColor==mouseColor)?Task.CompletedTask:
+                    Step("HATOR",()=>SyncLighting.Mouse(mouseColor,PulsarColor,()=>Task.Delay(300),2));
+                Battery PulsarColor(string rgb)=>Pulsar.Indicator(rgb);
+                if(Found("048D&PID_5711")){
                 await Step("Вентиляторы и водоблок",()=>{
                     if(undo)return Task.FromResult(headers.Restore([])?"Команда возврата выполнена":"Профиль GCC изменён");
                     headers.Apply(SyncLighting.Headers(scaled).ToDictionary(x=>x.Key,_=>strip));
                     return Task.FromResult($"ARGB 1 + 2 + 3 · отправлен #{scaled.ToString()[3..]}");
                 });
-                if(SyncLighting.Success(syncLog["Вентиляторы и водоблок"]))RememberBoard(effect);
+                if(SyncLighting.Success(syncLog["Вентиляторы и водоблок"]))RememberBoard(choice);
+                }
+                if(Found("0416&PID_C345")){
                 var keys=SetKeys(scaled,undo,strip);
                 await Step("KD68B",()=>keys);
+                }
+                if(MemoryDetected){
                 await Step("DDR5",()=>ram.Apply(undo?null:SyncLighting.Memory(scaled),strip));
                 if(SyncLighting.Success(syncLog["DDR5"]))RememberMemory(undo?null:SyncLighting.Memory(scaled),strip);
+                }
                 if(!mouse.IsCompleted) Status("Подвигайте мышь для подключения");
                 await mouse;
+                if(syncLog.TryGetValue("HATOR",out var hator))lastMouseColor=SyncLighting.Success(hator)&&!undo?mouseColor:null;
                 await Task.WhenAll(lampTasks);
                 var failed=syncLog.Where(x=>!SyncLighting.Success(x.Value)).Select(x=>x.Key).ToArray();
-                if(failed.Length>0) Status("Проверьте "+string.Join(", ",failed)+" · см. подробности",true);
+                if(syncLog.Count==0)Status("Совместимые устройства не найдены. Проверьте подключения.",true);
+                else if(failed.Length>0) Status("Проверьте "+string.Join(", ",failed)+" · см. подробности",true);
                 else Status(undo?"Исходные цвета восстановлены":"Цвет применён");
             }
-            catch(Exception e){Status("Ошибка · см. подробности",true);syncLog["BraBor"]=e.Message;RefreshStatus();}
-            finally {syncing=false;body.IsHitTestVisible=true;nav.IsHitTestVisible=true;}
+            catch(Exception e){Status("Ошибка · см. подробности",true);syncLog["Brenido"]=e.Message;RefreshStatus();}
+            finally {syncing=false;if(exit)_=Dispatcher.InvokeAsync(Close);}
         }
-        effect.Apply=()=>Run(false);
-        effect.Changed=()=>summary.Visibility=Visibility.Collapsed;
-        hex.TextChanged+=(_,_)=>effect.Changed();
-        level.ValueChanged+=(_,_)=>effect.Changed();
-        var apply=B("Применить ко всем",()=>Run(false),true);
-        apply.ToolTip="Корпус, водоблок, память, клавиатура и индикатор HATOR, подключённые лампы. Цвет индикатора сохраняется в мыши.";
-        var actions=Bar(apply,B("Вернуть",()=>Run(true)),summary);
-        actions.Margin=new(0,2,0,18);
+        effect.Changed=()=>{summary.Visibility=Visibility.Collapsed;Queue(false);};
+        var apply=B("Применить ко всем",()=>{lastMouseColor=null;Queue(false);},true);
+        var actions=Bar(apply,B("Вернуть",()=>Queue(true)),summary);
+        actions.Margin=new(0,2,0,6);
         Add(actions);
+        Add(T("Изменения применяются автоматически. Цвет индикатора HATOR сохраняется в мыши после выбора.",12,Gray));
     }
 }

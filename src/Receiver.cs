@@ -30,7 +30,7 @@ static class Receiver
             if (all.Count != 1) return Result("Несколько приёмников");
             var d = all.Single();
             key += "-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(d.DevicePath)))[..16];
-            using var guard = new Mutex(true, @"Local\BraBor.Receiver.0ADF", out bool alone); if (!alone) return Result("Приёмник занят");
+            using var guard = new Mutex(true, @"Local\Brenido.Receiver.0ADF", out bool alone); if (!alone) return Result("Приёмник занят");
             using var io = d.Open(); io.WriteTimeout = 300;
             List<byte[]> Send(byte op, byte[] body, int ms)
             {

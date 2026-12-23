@@ -20,7 +20,7 @@ partial class Shell
         headers.Failed=error=>Dispatcher.InvokeAsync(()=>{Audit.Write("ARGB "+error);Toast("Подсветка корпуса остановлена");});
         ResumeKeys();
         memoryReady=ResumeMemory();
-        if(cfg.ResumeScreen)resumeAt=Environment.TickCount64+1400;
+
         var desired=new Dictionary<int,Strip>(cfg.BoardColors);
         if(desired.Count==0)return;
         var version=headers.Revision;
@@ -32,7 +32,7 @@ partial class Shell
             foreach(var delay in new[]{0,2000,5000,9000})
             {
                 await Task.Delay(delay,token);
-                if(ambient!=null||syncing||applying||!cfg.RestoreLights||headers.Revision!=version)return;
+                if(syncing||!cfg.RestoreLights||headers.Revision!=version)return;
                 try
                 {
                     version=await Task.Run(()=>headers.Apply(desired,expected:version,initialize:settled),token);

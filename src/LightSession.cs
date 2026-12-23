@@ -34,14 +34,6 @@ sealed class LightSession
         timer??=new Timer(Animate,stream,Timeout.Infinite,Timeout.Infinite);
         frames=0;timer.Change(65,Timeout.Infinite);
     }
-    internal void ScreenFrame(Color[] c)
-    {
-        lock(gate)
-        {
-            stream??=DirectRgb.Device(false).Open();
-            DirectRgb.Send(stream,new(){[0]=Strip.From(c[0]),[1]=Strip.From(c[1]),[2]=Strip.From(c[2])},++frames%50==0);
-        }
-    }
     internal void Close(){lock(gate)Stop();}
     int revision;
     bool preview;

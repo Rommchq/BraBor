@@ -13,34 +13,36 @@
     <ControlTemplate.Triggers>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#18FFFFFF"/></Trigger>
      <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="#28000000"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="BorderBrush" Value="#DBD4FF"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="BorderBrush" Value="#F5F5F6"/></Trigger>
      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value>
   </Setter>
  </Style>
  <Style TargetType="Slider">
+  <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Height" Value="32"/>
-  <Setter Property="Foreground" Value="#AE9BFF"/>
+  <Setter Property="Foreground" Value="#D2D4D8"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
    <Grid Background="Transparent">
-    <Border Background="#424554" Height="4" CornerRadius="3"/>
-    <Track x:Name="PART_Track">
-     <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="4" CornerRadius="3" Background="#AE9BFF"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
-     <Track.Thumb><Thumb Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Width="15" Height="15" Fill="#FAF8FF" Stroke="#AE9BFF" StrokeThickness="3"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+    <Border Name="Rail" Background="#42454A" Height="4" CornerRadius="3"/>
+    <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}">
+     <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="4" CornerRadius="3" Background="#D2D4D8"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+     <Track.Thumb><Thumb Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Width="15" Height="15" Fill="#F9FAFB" Stroke="#D2D4D8" StrokeThickness="3"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
      <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Opacity="0"/></Track.IncreaseRepeatButton>
     </Track>
     <Border x:Name="Outline" CornerRadius="6" BorderThickness="1" IsHitTestVisible="False"/>
    </Grid>
    <ControlTemplate.Triggers>
-    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#93D7FC"/></Trigger>
+    <Trigger Property="Orientation" Value="Vertical"><Setter TargetName="Rail" Property="Width" Value="4"/><Setter TargetName="Rail" Property="Height" Value="Auto"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#C1C5CB"/></Trigger>
    </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
  <Style TargetType="TextBox">
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
-   <Border x:Name="box" BorderBrush="#394859" BorderThickness="1" CornerRadius="7" Background="#14151B" Padding="2"><ScrollViewer x:Name="PART_ContentHost"/></Border>
-   <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#AE9BFF"/></Trigger></ControlTemplate.Triggers>
+   <Border x:Name="box" BorderBrush="#3E4147" BorderThickness="1" CornerRadius="7" Background="#101113" Padding="2"><ScrollViewer x:Name="PART_ContentHost"/></Border>
+   <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#D2D4D8"/></Trigger></ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
  <Style TargetType="ScrollBar"><Style.Triggers><Trigger Property="Orientation" Value="Vertical">
@@ -48,9 +50,9 @@
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
    <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
     <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0"/></Track.DecreaseRepeatButton>
-    <Track.Thumb><Thumb Background="#435061"><Thumb.Template><ControlTemplate TargetType="Thumb">
+    <Track.Thumb><Thumb Background="#484B50"><Thumb.Template><ControlTemplate TargetType="Thumb">
       <Border Margin="3,2,2,2" Background="{TemplateBinding Background}" CornerRadius="3"/>
-      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#8896A4"/></Trigger></ControlTemplate.Triggers>
+      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#A0A3AA"/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
     <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0"/></Track.IncreaseRepeatButton>
    </Track>
@@ -59,15 +61,15 @@
  <Style TargetType="Expander">
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
    <StackPanel>
-    <ToggleButton Foreground="#E8EEF6" HorizontalContentAlignment="Stretch" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+    <ToggleButton Foreground="#E7E8EA" HorizontalContentAlignment="Stretch" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
      <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
-      <Border Name="Surface" Background="#20232B" CornerRadius="10" Padding="16,11" BorderThickness="1">
+      <Border Name="Surface" Background="#1D1F22" CornerRadius="10" Padding="16,11" BorderThickness="1">
        <DockPanel><TextBlock DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons" Name="Arrow" VerticalAlignment="Center" FontSize="13" Text="&#xE70D;"/><ContentPresenter/></DockPanel>
       </Border>
       <ControlTemplate.Triggers>
        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Text" Value="&#xE70E;"/></Trigger>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#283345"/></Trigger>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#AE9BFF"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#35373B"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#D2D4D8"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate></ToggleButton.Template>
      <ContentPresenter ContentSource="Header"/>
@@ -78,24 +80,47 @@
   </ControlTemplate></Setter.Value></Setter>
  </Style>
  <Style TargetType="ComboBoxItem">
-  <Setter Property="Foreground" Value="#F4F7FF"/>
+  <Setter Property="Foreground" Value="#F5F6F7"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
    <Border Name="Item" Padding="10,8" Background="Transparent" CornerRadius="5"><ContentPresenter/></Border>
-   <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="#423761"/></Trigger></ControlTemplate.Triggers>
+   <ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="#414449"/></Trigger></ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
  <Style TargetType="ComboBox">
-  <Setter Property="Foreground" Value="#F4F7FF"/><Setter Property="MinHeight" Value="36"/>
+  <Setter Property="Foreground" Value="#F5F6F7"/><Setter Property="MinHeight" Value="36"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
    <Grid>
     <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
-     <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border CornerRadius="7" Background="#252F3E" Padding="10"><TextBlock Foreground="#F4F7FF" HorizontalAlignment="Right" FontFamily="Segoe Fluent Icons" Text="&#xE70D;"/></Border></ControlTemplate></ToggleButton.Template>
+     <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border CornerRadius="7" Background="#292B30" Padding="10"><TextBlock Foreground="#F5F6F7" HorizontalAlignment="Right" FontFamily="Segoe Fluent Icons" Text="&#xE70D;"/></Border></ControlTemplate></ToggleButton.Template>
     </ToggleButton>
     <ContentPresenter Margin="12,0,35,0" IsHitTestVisible="False" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}"/>
     <Popup Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True">
-     <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Background="#202938" Padding="4" CornerRadius="10"><ScrollViewer MaxHeight="280"><ItemsPresenter/></ScrollViewer></Border>
+     <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Background="#2B2D31" Padding="4" CornerRadius="10"><ScrollViewer MaxHeight="280"><ItemsPresenter/></ScrollViewer></Border>
     </Popup>
    </Grid>
   </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style TargetType="CheckBox">
+  <Setter Property="Foreground" Value="#E3E5E8"/>
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Template">
+   <Setter.Value><ControlTemplate TargetType="CheckBox">
+    <DockPanel Background="Transparent">
+     <Border Name="Box" Width="16" Height="16" Margin="0,0,8,0" CornerRadius="4" BorderBrush="#83868D" BorderThickness="1" Background="#24262A">
+      <Path Name="Tick" Visibility="Collapsed" Data="M 1,5 L 4,8 10,1" Stroke="#101113" StrokeThickness="1.8" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+    </DockPanel>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsChecked" Value="True">
+      <Setter TargetName="Box" Property="Background" Value="#E3E5E8"/>
+      <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+     </Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="White"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderThickness" Value="2"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value>
+  </Setter>
  </Style>
 </ResourceDictionary>

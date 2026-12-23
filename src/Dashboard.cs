@@ -64,7 +64,7 @@ partial class Shell
         var buttons=Bar();
         string[] labels=["Все","Заряд","Подсветка","Bluetooth","Комплектующие"];
         for(int i=0;i<labels.Length;i++){int pick=i;buttons.Children.Add(B(labels[i],()=>Select(pick),filter==i));}
-        buttons.Children.Add(IconButton("\uE72C","Обновить",async()=>{_=Scan();if(filter==3)_=Nearby();await Inventory();}));
+        buttons.Children.Add(IconButton("\uE72C","Обновить",async()=>{_=RefreshReadings();if(filter==3)_=Nearby();await Inventory();}));
         buttons.Margin=new(0,0,0,10);Add(buttons);
         HiddenList();
         if(filter==3){Wireless();return;}
@@ -90,7 +90,7 @@ partial class Shell
         foreach (var entry in cfg.Aliases.Where(x => !physical.Any(i => i.Key == x.Key))) Add(Row(entry.Value, "Сохранено · нет связи", B("Забыть", () => Forget(entry.Key))));
         Add(B("Всё оборудование", () => Go(6)));
     }
-    void Forget(string key) { if (MessageBox.Show("Убрать локальное имя? Профили звука и сопряжения Windows сохранятся.", "BraBor", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { cfg.Aliases.Remove(key); cfg.Save(); Go(0); } }
+    void Forget(string key) { if (MessageBox.Show("Убрать локальное имя? Профили звука и сопряжения Windows сохранятся.", "Brenido", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { cfg.Aliases.Remove(key); cfg.Save(); Go(0); } }
     void Inspect(Item item)
     {
         details = true; position = scroll.VerticalOffset; body.Children.Clear(); scroll.ScrollToTop();
@@ -99,7 +99,7 @@ partial class Shell
         Add(Row("Возможности", item.Features));
         if (item.Power && BatteryFor(item) is Battery b) Add(Row(Number(b), Detail(b), B("Батареи", () => Go(1))));
         var name = Box(cfg.Aliases.GetValueOrDefault(item.Key, item.Model), 240);
-        Add(T("Имя в BraBor", 14, Gray)); Add(Bar(name, B("Сохранить", () => { if (name.Text.Trim().Length is > 0 and <= 60) { cfg.Aliases[item.Key] = name.Text.Trim(); cfg.Save(); Go(0); } }, true), B("Забыть", () => Forget(item.Key))));
+        Add(T("Имя в Brenido", 14, Gray)); Add(Bar(name, B("Сохранить", () => { if (name.Text.Trim().Length is > 0 and <= 60) { cfg.Aliases[item.Key] = name.Text.Trim(); cfg.Save(); Go(0); } }, true), B("Забыть", () => Forget(item.Key))));
         Add(B(pages[item.Page], () => Go(item.Page)));
     }
 }

@@ -4,6 +4,7 @@ sealed class Kd68:IDisposable
 {
     readonly object gate=new();
     HidStream stream;
+    internal bool Connected=>Volatile.Read(ref stream)!=null;
     Timer timer;
     byte[][] frame;
     Strip effect;
@@ -20,17 +21,6 @@ sealed class Kd68:IDisposable
             if(i<8)for(int j=6;j<6+b[5];j+=3){b[j]=color.R;b[j+1]=color.G;b[j+2]=color.B;}
         }
         return result;
-    }
-    internal void ScreenFrame(Color c)
-    {
-        lock(gate)
-        {
-            if(stream==null)throw new IOException("KD68B отключена");
-            effect=Strip.From(c);
-            frame=Reports(c);
-            Send();
-            timer.Change(220,Timeout.Infinite);
-        }
     }
     void Send()
     {

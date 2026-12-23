@@ -23,7 +23,7 @@ partial class Shell
     }
 
     internal sealed record Channel(string Key,string Name,string Detail,string Glyph,int Group,Func<float> Read,
-        Action<float> Set,Func<bool> Muted,Action<bool> Toggle,Func<float> Peak,string Mic=null);
+        Action<float> Set,Func<bool> Muted,Action<bool> Toggle,Func<float> Peak,string Mic=null,int Pid=0,Action<float> Transient=null);
     sealed class AudioList:IDisposable
     {
         readonly List<IDisposable> handles=[];
@@ -50,9 +50,9 @@ partial class Shell
                             if(main||!compact)
                             {
                                 var vol=d.AudioEndpointVolume;
-                                string kind=input?"Микрофон":"Выход";
+                                string kind=input?"Микрофон":"Вывод";
                                 Items.Add(new(id,name,kind+(main?" по умолчанию":""),input?"\uE720":name.Contains("G435")?"\uE7F6":"\uE767",main?0:2,
-                                    ()=>vol.MasterVolumeLevelScalar,v=>{if(!input)owner.Manual(id);vol.MasterVolumeLevelScalar=v;},
+                                    ()=>vol.MasterVolumeLevelScalar,v=>{vol.MasterVolumeLevelScalar=v;},
                                     ()=>vol.Mute,m=>vol.Mute=m,()=>d.AudioMeterInformation.MasterPeakValue,input?id:null));
                             }
                             if(input)continue;
@@ -69,9 +69,21 @@ partial class Shell
                                     var volume=session.SimpleAudioVolume;
                                     if(volume==null)continue;
                                     string app=AppName(pid,session.DisplayName);
-                                    Items.Add(new(id+session.GetSessionInstanceIdentifier,app,main&&compact?"":name,
-                                        pid==0?"\uE80F":"\uE8D6",extra?2:1,()=>volume.Volume,v=>volume.Volume=v,
-                                        ()=>volume.Mute,m=>volume.Mute=m,()=>session.AudioMeterInformation.MasterPeakValue));
+                                    string key=id+session.GetSessionInstanceIdentifier;
+                                    var appId=Discovery.Hash(id+"|"+session.GetSessionIdentifier);
+                                    if(pid>0 && !owner.exit && !owner.ducked.ContainsKey(key) && owner.cfg.RememberVolumes && owner.restoredSessions.Add(key)&&owner.cfg.AppVolumes.TryGetValue(appId,out int level))
+                                        volume.Volume=level/100f;
+                                    void SetLevel(float v){
+                                        volume.Volume=v;
+                                        if(pid<=0||!owner.cfg.RememberVolumes)return;
+                                        var saved=owner.cfg.AppVolumes;
+                                        if(saved.Count<256||saved.ContainsKey(appId)){
+                                            saved[appId]=(int)Math.Round(v*100);owner.saveLater.Start();
+                                        }
+                                    }
+                                    Items.Add(new(key,app,main&&compact?"":name,
+                                        pid==0?"\uE80F":"\uE8D6",extra?2:1,()=>volume.Volume,SetLevel,
+                                        ()=>volume.Mute,m=>volume.Mute=m,()=>session.AudioMeterInformation.MasterPeakValue,null,pid,v=>volume.Volume=v));
                                 }
                                 catch(Exception e) when(e is ArgumentException or InvalidOperationException or COMException or System.ComponentModel.Win32Exception){}
                             }
@@ -93,7 +105,7 @@ partial class Shell
     {
         readonly Shell owner;
         readonly bool compact;
-        readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(300)};
+        readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(50)};
         readonly List<Action> ticks=[];
         readonly StackPanel channels=new();
         readonly StackPanel extras=new();
@@ -108,7 +120,7 @@ partial class Shell
             Panel.Children.Add(channels);
             if(!small)
             {
-                other=Disclosure("Другие устройства",extras);
+                other=Disclosure("Другие выходы и микрофоны",extras);
                 Panel.Children.Add(other);
             }
             Reload();
@@ -130,7 +142,7 @@ partial class Shell
             audioList?.Dispose();audioList=fresh;
             for(int group=0;group<3;group++)
             {
-                var list=fresh.Items.Where(x=>x.Group==group).ToArray();
+                var list=fresh.Items.Where(x=>x.Group==group).OrderBy(x=>x.Mic!=null).ToArray();
                 if(group==2)
                 {
                     if(other!=null)other.Visibility=list.Length==0?Visibility.Collapsed:Visibility.Visible;
@@ -147,6 +159,8 @@ partial class Shell
                 host.Children.Add(new Border{Background=Card,CornerRadius=new(13),Padding=new(compact?12:16,4,compact?10:14,4),Child=stack,Margin=new(0,0,0,8)});
                 foreach(var channel in list)
                 {
+                    if(group==2&&list.First(x=>(x.Mic==null)==(channel.Mic==null))==channel)
+                        stack.Children.Add(Caption(channel.Mic==null?"Воспроизведение":"Микрофоны"));
                     if(stack.Children.Count>0)stack.Children.Add(new Border{Height=1,Background=Line});
                     stack.Children.Add(Control(channel));
                 }
@@ -159,7 +173,7 @@ partial class Shell
                 grid.ColumnDefinitions.Add(new ColumnDefinition{Width=width});
             void Put(UIElement el,int col){Grid.SetColumn(el,col);grid.Children.Add(el);}
             var left=new DockPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,10,0)};
-            var badge=Glyph(c.Glyph,compact?15:18,c.Group==0?Mint:Gray);
+            FrameworkElement badge=(FrameworkElement)AppIcon(c.Pid,compact?16:20)??Glyph(c.Glyph,compact?15:18,c.Group==0?Mint:Gray);
             badge.Margin=new(0,0,compact?8:13,0);left.Children.Add(badge);
             var text=new StackPanel{ToolTip=c.Name+"\n"+c.Detail};
             var label=T(c.Name,compact?13:15);label.FontWeight=FontWeights.Medium;label.Margin=new(0,1,0,1);
@@ -177,12 +191,14 @@ partial class Shell
                 bind.Padding=new(7,3,7,3);bind.FontSize=12;bind.MinHeight=25;bind.HorizontalAlignment=HorizontalAlignment.Left;
                 bind.Foreground=bound?Mint:Gray;text.Children.Add(bind);
             }
+            var meter=new PeakLine{Width=compact?28:60};
+            DockPanel.SetDock(meter,Dock.Right);left.Children.Add(meter);
             left.Children.Add(text);Put(left,0);
             var slider=new Slider{Minimum=0,Maximum=100,IsMoveToPointEnabled=true,IsSnapToTickEnabled=true,TickFrequency=1,VerticalAlignment=VerticalAlignment.Center};
             System.Windows.Automation.AutomationProperties.SetName(slider,"Громкость · "+c.Name+" "+c.Detail);
-            var meter=new Border{Height=2,CornerRadius=new(1),HorizontalAlignment=HorizontalAlignment.Left,Background=Mint,IsHitTestVisible=false,VerticalAlignment=VerticalAlignment.Bottom};
-            var rail=new Grid{Height=32,VerticalAlignment=VerticalAlignment.Center};
-            rail.Children.Add(slider);rail.Children.Add(meter);Put(rail,1);
+
+            var rail=new Grid{Height=40,VerticalAlignment=VerticalAlignment.Center};
+            rail.Children.Add(slider);Put(rail,1);
             var pct=T("",compact?13:14,White);pct.TextAlignment=TextAlignment.Center;Put(pct,2);
             var mute=IconButton("","",()=>{});Put(mute,3);
             bool updating=false;bool? last=null; mute.Click+=(_,_)=>Change(()=>c.Toggle(!c.Muted()));
@@ -203,7 +219,7 @@ partial class Shell
                         mute.Content=Glyph(off?"\uE74F":c.Mic!=null?"\uE720":"\uE767",16,off?Peach:Mint);
                         slider.Opacity=off?.5:1;
                     }
-                    try{meter.Width=off?0:rail.ActualWidth*Math.Clamp(c.Peak(),0,1);}catch{meter.Width=0;}
+                    try{meter.Push(off?0:c.Peak());}catch{meter.Push(0);}
                 }
                 catch{grid.IsEnabled=false;pct.Text="—";refresh=0;}
                 finally{updating=false;}
@@ -213,7 +229,17 @@ partial class Shell
                 try{change();Poll();}
                 catch{grid.IsEnabled=false;refresh=0;owner.Toast("Канал звука недоступен");}
             }
-            slider.ValueChanged+=(_,_)=>{if(!updating)Change(()=>c.Set((float)slider.Value/100));};
+            long lastSet=0;
+            void SetVolume(){
+                lastSet=Environment.TickCount64;
+                Change(()=>c.Set((float)slider.Value/100));
+            }
+            slider.ValueChanged+=(_,_)=>{
+                if(updating)return;
+                pct.Text=$"{slider.Value:0}%";
+                if(!slider.IsMouseCaptured||Environment.TickCount64-lastSet>=16)SetVolume();
+            };
+            slider.LostMouseCapture+=(_,_)=>{if(!disposed&&grid.IsEnabled)SetVolume();};
             ticks.Add(Poll);Poll();
             return grid;
         }

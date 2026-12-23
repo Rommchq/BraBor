@@ -1,1 +1,1 @@
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("BraBor.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Brenido.Tests")]

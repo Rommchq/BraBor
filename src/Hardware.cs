@@ -45,6 +45,7 @@ static class Hardware
     }
     public static IEnumerable<Part> Inventory()
     {
+        var storage=Components.Storage();
         foreach(var (cls,category) in new (string,string)[]{
             ("BaseBoard","Материнская плата"),("Processor","Процессор"),("VideoController","Видеокарта"),
             ("PhysicalMemory","Оперативная память"),("DiskDrive","Накопитель"),("NetworkAdapter","Сеть"),("PnPEntity","USB")})
@@ -60,14 +61,21 @@ static class Hardware
                 string detail="";
                 switch(cls)
                 {
+                    case "Processor":
+                        detail=$"Ядер · {Value("NumberOfCores")}   /   Потоков · {Value("NumberOfLogicalProcessors")}   /   {Value("MaxClockSpeed")} МГц";
+                        break;
                     case "BaseBoard":name=Value("Product");detail=Value("Manufacturer");break;
                     case "PhysicalMemory":
-                        name=Value("PartNumber");detail=Value("BankLabel").Replace("P0 CHANNEL ","Канал ")+" · "+Value("DeviceLocator")+" · "+((ulong)m["Capacity"]>>30)+" ГБ";
+                        var gen=Value("SMBIOSMemoryType") switch{"34"=>"DDR5","26"=>"DDR4","24"=>"DDR3",_=>""};
+                        name=Value("PartNumber");detail=gen+" · "+Value("BankLabel").Replace("P0 CHANNEL ","Канал ")+" · "+Value("DeviceLocator")+" · "+((ulong)m["Capacity"]>>30)+" ГБ";
                         if(Value("ConfiguredClockSpeed") is string speed && speed!=""&&speed!="0")detail+=" · "+speed+" МТ/с";
                         break;
                     case "DiskDrive":
                         name=Value("Model");
-                        if(ulong.TryParse(Value("Size"),out var bytes))detail=$"{bytes/1e9:0} ГБ";
+                        storage.TryGetValue(Value("Index")+"|"+name,out var disk);
+                        string type=disk?.Type??Components.StorageType(name,0,0);
+                        string size=ulong.TryParse(Value("Size"),out var bytes)?bytes>=1e12?$"{bytes/1e12:0.##} ТБ":$"{bytes/1e9:0} ГБ":"";
+                        detail=type+" · "+string.Join(" · ",new[]{size,disk?.Health}.Where(x=>!string.IsNullOrEmpty(x)));
                         break;
                     case "VideoController":
                         if(Value("CurrentHorizontalResolution")!="")detail=Value("CurrentHorizontalResolution")+" × "+Value("CurrentVerticalResolution");
@@ -95,11 +103,24 @@ static class Ddc
     [DllImport("dxva2")] static extern bool DestroyPhysicalMonitors(uint n, Physical[] a);
     [DllImport("dxva2")] static extern bool GetVCPFeatureAndVCPFeatureReply(IntPtr h, byte code, IntPtr type, out uint value, out uint max);
     [DllImport("dxva2")] static extern bool SetVCPFeature(IntPtr h, byte code, uint v);
-    public static string Run(byte code, bool test = false, string expected = null, uint? target = null)
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
+    struct MonitorInfo
+    {
+        public int Size;
+        public System.Drawing.Rectangle Screen,Work;
+        public int Flags;
+        [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Name;
+    }
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern bool GetMonitorInfo(IntPtr handle,ref MonitorInfo info);
+    public static string Run(byte code, bool test = false, string expected = null, uint? target = null,int index=0)
     {
         var displays = new List<IntPtr>(); EnumDisplayMonitors(0, 0, (m, _, _, _) => { displays.Add(m); return true; }, 0);
-        if (displays.Count != 1 || !GetNumberOfPhysicalMonitorsFromHMONITOR(displays[0], out var n) || n != 1) return "Нужен один дисплей";
-        var a = new Physical[1]; if (!GetPhysicalMonitorsFromHMONITOR(displays[0], 1, a)) return "Нет доступа";
+        var screens=Forms.Screen.AllScreens;
+        if(index<0||index>=screens.Length)return "Дисплей отключён";
+        var screen=screens[index].DeviceName;
+        var handle=displays.SingleOrDefault(h=>{var info=new MonitorInfo{Size=Marshal.SizeOf<MonitorInfo>()};return GetMonitorInfo(h,ref info)&&info.Name==screen;});
+        if(handle==IntPtr.Zero||!GetNumberOfPhysicalMonitorsFromHMONITOR(handle,out var n)||n!=1)return "Нет однозначного подключения DDC/CI";
+        var a = new Physical[1]; if (!GetPhysicalMonitorsFromHMONITOR(handle, 1, a)) return "Нет доступа";
         try
         {
             var h = a[0].H;
@@ -107,8 +128,8 @@ static class Ddc
             bool Write(uint v) { if (!SetVCPFeature(h, code, v)) return false; System.Threading.Thread.Sleep(300); return Read(out _) == v; }
             uint old = Read(out var max); using var query = new ManagementObjectSearcher("SELECT DeviceID FROM Win32_PnPEntity WHERE Present=True AND PNPClass='Monitor'");
             using var monitors = query.Get(); var ids = monitors.Cast<ManagementObject>().Select(m => m["DeviceID"] + "").ToList();
-            if (ids.Count != 1 || ids[0].Length == 0) return "Неоднозначный монитор";
-            string name = a[0].Name + " · " + Discovery.Hash(ids[0])[..10];
+            if (ids.Count == 0 || ids.Any(string.IsNullOrEmpty)) return "Неоднозначный монитор";
+            string name = a[0].Name + " · " + Discovery.Hash(screen+"|"+string.Join("|",ids.Order()))[..10];
             if (expected != null && expected != name) return "Дисплей изменился";
             if (target is uint t) return t <= max && Write(t) ? "Применено" : "Ошибка проверки";
             var msg = $"{name} | {old}/{max}";

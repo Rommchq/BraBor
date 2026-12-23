@@ -4,7 +4,7 @@ partial class Shell
     static extern int DwmSetWindowAttribute(IntPtr hwnd,int option,ref int value,int length);
     static void DarkTitle(Window window)
     {
-        int dark=1,color=0x171411;
+        int dark=1,color=0x131110;
         var handle=new WindowInteropHelper(window).Handle;
         DwmSetWindowAttribute(handle,20,ref dark,4);
         DwmSetWindowAttribute(handle,35,ref color,4);
@@ -26,7 +26,7 @@ partial class Shell
         name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;
         header.Children.Add(name);content.Children.Add(header);
         var track=new Grid{Height=4,Margin=new(0,7,0,3)};
-        track.Children.Add(new Border{Background=Paint("#334252"),CornerRadius=new(3)});
+        track.Children.Add(new Border{Background=Paint("#383B40"),CornerRadius=new(3)});
         var fill=new Border{Background=color,HorizontalAlignment=HorizontalAlignment.Left,CornerRadius=new(3)};
         track.SizeChanged+=(_,_)=>fill.Width=track.ActualWidth*Math.Clamp(b.Fresh??0,0,100)/100d;
         track.Children.Add(fill);content.Children.Add(track);

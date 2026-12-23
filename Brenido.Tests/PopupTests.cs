@@ -12,7 +12,13 @@ public class PopupTests
             try
             {
                 var app=new Application();
-                var shell=new Shell();
+                SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+                Settings.Dir=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+                var shell=new Shell{ReadDisplay=_=>Task.FromResult("Тест | 50/100")};
+                Assert.Equal("BRENIDO",shell.Title);
+                using(var stream=Application.GetResourceStream(new Uri("pack://application:,,,/Brenido;component/Brenido.ico")).Stream)
+                using(var icon=new System.Drawing.Icon(stream,16,16))
+                    Assert.Equal(16,icon.Width);
                 var popup=new Window { Width=424, FontSize=14, FontFamily=shell.FontFamily };
                 const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
                 typeof(Shell).GetField("pop",flags)!.SetValue(shell,popup);
@@ -54,7 +60,7 @@ public class PopupTests
                 mute.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.False(muted);
                 compact.Dispose();
-                if(Environment.GetEnvironmentVariable("BRABOR_CHECK_PARTS")=="1")
+                if(Environment.GetEnvironmentVariable("BRENIDO_CHECK_PARTS")=="1")
                 {
                     typeof(Shell).GetField("parts",flags)!.SetValue(shell,Hardware.Inventory().ToList());
                     var body=(StackPanel)typeof(Shell).GetField("body",flags)!.GetValue(shell)!;
@@ -68,6 +74,30 @@ public class PopupTests
                         Assert.True(body.Children.Count>2);
                     }
                 }
+                var demo=new Settings();
+                typeof(Shell).GetField("cfg",flags)!.SetValue(shell,demo);
+                var root=(DockPanel)shell.Content;
+                foreach(int tab in new[]{5,0,1,2,3,4,6,7}){
+                    typeof(Shell).GetMethod("Go",flags)!.Invoke(shell,[tab]);
+                    root.Measure(new Size(1080,768));
+                    root.Arrange(new Rect(0,0,1080,768));root.UpdateLayout();
+                    Assert.True(((StackPanel)typeof(Shell).GetField("body",flags)!.GetValue(shell)!).Children.Count>=2);
+
+                }
+                var header=(DockPanel)content.Children[0];
+                var controls=(Panel)header.Children[0];
+                var open=controls.Children.OfType<Button>().Single(b=>b.Content?.ToString()=="Открыть Brenido");
+                // Closing can fire Deactivated while WPF is still tearing down the popup.
+                bool closing=false;
+                popup.Closing+=(_,_)=>{
+                    closing=true;
+                    typeof(Shell).GetMethod("DismissTray",flags)!.Invoke(shell,null);
+                    Assert.False(shell.IsVisible);
+                };
+                open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.True(closing);
+                Assert.Null(typeof(Shell).GetField("pop",flags)!.GetValue(shell));
+                Assert.False(shell.IsVisible);
                 app.Shutdown();
             }
             catch(Exception e){error=e;}
@@ -78,3 +108,4 @@ public class PopupTests
         Assert.Null(error);
     }
 }
+

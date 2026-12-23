@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
+  <title>BD</title>
+  <rect width="64" height="64" rx="15" fill="#101B21"/>
+  <path fill="#40F4CC" fill-rule="evenodd" d="M7 15H21C32 15 35 26 29 31C37 36 33 49 22 49H7ZM14 22V28H21C26 28 26 22 21 22ZM14 35V42H22C27 42 27 35 22 35Z"/>
+  <path fill="#F2FCFF" fill-rule="evenodd" d="M36 15H43C64 15 64 49 43 49H36V27L43 22V42C55 42 55 22 43 22H36Z"/>
+</svg>

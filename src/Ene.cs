@@ -121,7 +121,7 @@ sealed class Ene: IDisposable
             throw new AggregateException(errors);
         }
     }
-    internal void Animate(Dictionary<int,Strip> scenes,Task stop,NativeRam.Feed feed=null)
+    internal void Animate(Dictionary<int,Strip> scenes,Task stop)
     {
         int n=0;
         var last=scenes.ToDictionary(x=>x.Key,x=>Frame(x.Value.Rgb));
@@ -132,14 +132,12 @@ sealed class Ene: IDisposable
             Lock();
             try
             {
-                var pair=feed?.Pair;
+
                 foreach(var (slot,strip) in scenes)
                 {
                     if(n%12==0 && (Read(slot,0x8020)!=1 || !ReadRange(slot,0x8100,3).SequenceEqual(last[slot][..3])))
                         throw new IOException("DDR5 изменена извне");
-                    int offset=slot*3;
-                    var next=Frame(feed==null?NativeRam.Pack(strip.At(Strip.Now+0.01,slot)):
-                        pair==null?strip.Rgb:(uint)(pair[offset]|pair[offset+1]<<8|pair[offset+2]<<16));
+                    var next=Frame(NativeRam.Pack(strip.At(Strip.Now+0.01,slot)));
                     if(!last[slot].SequenceEqual(next))Buffer(slot,next);
                     last[slot]=next;
                 }

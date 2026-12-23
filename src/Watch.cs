@@ -7,7 +7,10 @@ partial class Shell
     void Watch()
     {
         void Schedule(){settle.Stop();settle.Start();}
-        settle.Tick+=async (_,_)=>{settle.Stop();if(!exit){_=PollUsb();await Inventory();}};
+        settle.Tick+=async (_,_)=>{settle.Stop();if(!exit){
+            _=PollUsb();await Inventory();
+            if(!exit&&!syncing&&!changingKeyboard&&cfg.RestoreLights&&!kd.Connected&&physical.Any(i=>i.Interface=="0416&PID_C345"))ResumeKeys();
+        }};
         HwndSource.FromHwnd(hwnd).AddHook((IntPtr h,int msg,IntPtr code,IntPtr data,ref bool handled)=>{
             if(msg==0x219 && code.ToInt64() is 7 or 0x8000 or 0x8004)Schedule();
             return IntPtr.Zero;

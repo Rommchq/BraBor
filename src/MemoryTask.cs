@@ -2,16 +2,16 @@ using System.Security.Principal;
 
 static class MemoryTask
 {
-    internal const string Name="BraBor - DDR5";
-    const string Description="BraBor DDR5 lighting";
+    internal const string Name="Brenido - DDR5";
+    const string Description="Brenido DDR5 lighting";
     internal static int Configure(bool enable)
     {
         try
         {
             using var user=WindowsIdentity.GetCurrent();
             if(!new WindowsPrincipal(user).IsInRole(WindowsBuiltInRole.Administrator))return 5;
-            string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"BraBor");
-            string exe=Path.Combine(folder,"BraBor.exe");
+            string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Brenido");
+            string exe=Path.Combine(folder,"Brenido.exe");
             if(!string.Equals(exe,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase) ||
                 (File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0 ||
                 (File.GetAttributes(exe)&FileAttributes.ReparsePoint)!=0)return 5;

@@ -7,14 +7,14 @@ sealed class NativeRam
     internal static bool ValidColors(Dictionary<int,uint> values)=>
         values!=null && values.All(x=>x.Key is 0 or 1 && x.Value<=0xffffff);
     internal static uint Pack(Color c)=>(uint)(c.R|(c.G<<8)|(c.B<<16));
-    internal record Job(Dictionary<int,byte[]> Target,Dictionary<int,byte[]> Expected,Dictionary<int,Strip> Motion,bool Screen=false);
+    internal record Job(Dictionary<int,byte[]> Target,Dictionary<int,byte[]> Expected,Dictionary<int,Strip> Motion);
     internal record Result(Dictionary<int,byte[]> Before,string Error);
     static byte[] State(uint rgb)=>[1,..Ene.Frame(rgb)];
     static bool States(Dictionary<int,byte[]> map)=>map!=null && map.All(x=>x.Key is 0 or 1 && x.Value?.Length==25 && x.Value[0]<=1);
     internal static bool Valid(Job j)=>j!=null && States(j.Target) && j.Target.Count>0 && States(j.Expected)
-        && j.Motion!=null && (!j.Screen || j.Motion.Count==2) && j.Expected.Keys.All(j.Target.ContainsKey)
+        && j.Motion!=null && j.Expected.Keys.All(j.Target.ContainsKey)
         && j.Motion.All(x=>x.Value?.Valid==true && x.Value.Mode!=1 && j.Target.TryGetValue(x.Key,out var b) && b.SequenceEqual(State(x.Value.Rgb)));
-    static string Name=>"BraBor.Ddr5."+Process.GetCurrentProcess().SessionId;
+    static string Name=>"Brenido.Ddr5."+Process.GetCurrentProcess().SessionId;
     [DllImport("kernel32.dll")]
     static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe,out uint id);
     static void Send(Stream pipe,object message)
@@ -56,13 +56,7 @@ sealed class NativeRam
                 started=true;
                 if(job.Motion.Count>0)
                 {
-                    if(job.Screen)
-                    {
-                        var feed=new Feed();
-                        device.Animate(job.Motion,feed.Read(pipe),feed);
-                        device.Apply(before,job.Target);
-                    }
-                    else device.Animate(job.Motion,pipe.ReadAsync(new byte[1].AsMemory()).AsTask());
+                    device.Animate(job.Motion,pipe.ReadAsync(new byte[1].AsMemory()).AsTask());
                     if(pipe.IsConnected)pipe.WriteByte(1);
                 }
                 return 0;
@@ -86,46 +80,6 @@ sealed class NativeRam
         {
             server.Dispose();
             Failed?.Invoke();
-        }
-    }
-    internal sealed class Feed
-    {
-        internal volatile byte[] Pair;
-        internal async Task Read(Stream pipe)
-        {
-            var tag=new byte[1];
-            while(await pipe.ReadAsync(tag)==1 && tag[0]==2)
-            {
-                var rgb=new byte[6];
-                await pipe.ReadExactlyAsync(rgb);
-                Pair=rgb;
-            }
-        }
-    }
-    internal void ScreenFrame(Color a,Color b)
-    {
-        var pipe=live??throw new IOException("Нет соединения с DDR5");
-        pipe.Write([2,a.R,a.G,a.B,b.R,b.G,b.B]);
-    }
-    internal async Task Screen(bool start,Color[] colors=null)
-    {
-        await gate.WaitAsync();
-        try
-        {
-            if(start)
-            {
-                var motion=new Dictionary<int,Strip>{[0]=new(Pack(colors[3]),2),[1]=new(Pack(colors[4]),2)};
-                await Run(new(motion.ToDictionary(x=>x.Key,x=>State(x.Value.Rgb)),new(sent),motion,true));
-            }
-            else await Stop();
-        }
-        finally
-        {
-            try
-            {
-                if(live==null && active.Count>0)await Run(new(new(sent),new(sent),active));
-            }
-            finally{gate.Release();}
         }
     }
     async Task Stop()
@@ -202,7 +156,16 @@ partial class Shell
         if(cfg.MemoryColors.Count==0)return;
         var colors=new Dictionary<int,uint>(cfg.MemoryColors);
         var styles=new Dictionary<int,Strip>(cfg.MemoryEffects);
-        try{Audit.Write("DDR5 запуск · "+await Task.Run(()=>ram.Apply(colors,null,styles)));}
+        await RestoreMemoryAsync(()=>ram.Apply(colors,null,styles));
+    }
+    internal static async Task RestoreMemoryAsync(Func<Task<string>> apply)
+    {
+        try
+        {
+            // Conditional logging is omitted in Release, including argument evaluation.
+            var result=await Task.Run(apply);
+            Audit.Write("DDR5 запуск · "+result);
+        }
         catch(Exception ex){Audit.Write("DDR5 запуск · "+ex.Message);}
     }
 }

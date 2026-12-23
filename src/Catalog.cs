@@ -44,7 +44,7 @@ partial class Shell
     {
         cfg.Save();UpdateTray();Fill();RefreshList();
     }
-    Button RemoveEntry(string key,string name)=>IconButton("\uE711","Скрыть из списка BraBor · "+name,()=>HideEntry(key,name));
+    Button RemoveEntry(string key,string name)=>IconButton("\uE711","Скрыть из списка Brenido · "+name,()=>HideEntry(key,name));
     void HiddenList()
     {
         if(cfg.Hidden.Count==0)return;
@@ -67,21 +67,44 @@ partial class Shell
         void Filter()
         {
             list.Children.Clear();
-            foreach(var part in visible.Where(x=>(x.Category+" "+x.Raw).Contains(query.Text.Trim(),StringComparison.CurrentCultureIgnoreCase)))
-            {
-                var desc=part.Category+(part.Data==""?"":"  ·  "+part.Data);
+            var results=visible.Where(x=>(Components.Title(x)+" "+x.Raw+" "+Components.Description(x.Category)).Contains(query.Text.Trim(),StringComparison.CurrentCultureIgnoreCase)).ToArray();
+            foreach(var part in results.Where(x=>x.Category!="USB")){
                 var actions=Bar();
-                if(part.Category=="Монитор")actions.Children.Add(B("Монитор",()=>Go(3)));
+                if(part.Category=="Монитор")actions.Children.Add(B("Настроить",()=>Go(3)));
                 if(part.Name.Contains("BL.9BWWR.327"))actions.Children.Add(B("Подсветка",()=>Go(4)));
+                actions.Children.Add(IconButton("\uE946","Что это?",()=>MessageBox.Show(Components.Description(part.Category),Components.Title(part))));
                 actions.Children.Add(RemoveEntry(part.Key,part.Category=="Оперативная память"?part.Name+" · "+part.Data:part.Name));
-                list.Children.Add(Row(part.Name,desc,actions));
+                string info=part.Category is "Оперативная память" or "Накопитель"?string.Join(" · ",part.Data.Split(" · ").Skip(1)):part.Data;
+                var card=Row(Components.Title(part),part.Name+(info==""?"":"\n"+info),actions);
+                card.ToolTip=Components.Description(part.Category);
+                list.Children.Add(card);
+            }
+            var usb=results.Where(x=>x.Category=="USB").ToArray();
+            if(usb.Length>0){
+                var devices=new StackPanel();
+                devices.Children.Add(T(Components.Description("USB"),13,Gray));
+                foreach(var group in usb.GroupBy(p=>p.Name).OrderBy(g=>g.Key)){
+                    if(group.Count()==1){
+                        var p=group.First();
+                        devices.Children.Add(Row(p.Name,"USB",RemoveEntry(p.Key,p.Name)));
+                    }else{
+                        var children=new StackPanel();
+                        int n=0;
+                        foreach(var p in group)children.Children.Add(Row("Устройство "+(++n),"",RemoveEntry(p.Key,p.Name)));
+                        devices.Children.Add(Disclosure(group.Key+" × "+group.Count(),children));
+                    }
+                }
+                list.Children.Add(Disclosure($"USB · контроллеры, концентраторы и устройства ({usb.Length})",devices));
             }
             if(list.Children.Count==0)list.Children.Add(T(readingParts?"Поиск…":"Ничего не найдено",14,Gray));
         }
         if(system)
         {
             query.TextChanged+=(_,_)=>{queryText=query.Text;Filter();};
-            Add(Toolbar($"Компоненты · {visible.Length}",T("Поиск   "),query,IconButton("\uE72C","Обновить",async()=>await Inventory())));
+            var reload=IconButton("\uE72C","Обновить",()=>{});
+            var label=T("Поиск  ",13,Gray);
+            reload.Click+=async(_,_)=>{reload.IsEnabled=false;label.Text="Поиск…";await Inventory();};
+            Add(Toolbar("Комплектующие",label,query,reload));
         }
         if(system)HiddenList();
         Add(list);Filter();
@@ -128,7 +151,7 @@ partial class Shell
                     if(room[target]!=null)continue;
                     actions.Children.Add(B(target==0?"Слева":"Сзади",()=>{
                         if(cfg.LampIds.Contains(address)||room[target]!=null)return;
-                        if(MessageBox.Show($"Подключить свою лампу «{pair.Value}»? Убедитесь, что рядом включена только нужная лампа.","BraBor",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                        if(MessageBox.Show($"Подключить свою лампу «{pair.Value}»? Убедитесь, что рядом включена только нужная лампа.","Brenido",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
                         cfg.LampIds[target]=address;cfg.LampSync[target]=true;
                         cfg.LampLevels[target]=100;cfg.LampScenes[target]=null;
                         room[target]=new RoomLamp(address,target,true,null);
@@ -149,8 +172,8 @@ partial class Shell
             if(room[id]==null||cfg.Hidden.ContainsKey(key))continue;
             var state=T(room[id].Status,13,Mint);state.Margin=new(0,0,10,0);
             meters.Add(()=>state.Text=room[id].Status);
-            Add(DeviceRow(lampNames[id],"Raingel · Bluetooth",Bar(state,B("Подсветка",()=>Go(8)),B("Отвязать",()=>{
-                if(MessageBox.Show("Убрать привязку лампы в BraBor?","BraBor",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            Add(DeviceRow(lampNames[id],"Raingel · Bluetooth",Bar(state,B("Подсветка",()=>Go(4)),B("Отвязать",()=>{
+                if(MessageBox.Show("Убрать привязку лампы в Brenido?","Brenido",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
                 room[id]?.Dispose();room[id]=null;cfg.LampIds[id]=0;cfg.LampSync[id]=false;cfg.LampScenes[id]=null;
                 initialLamps=null;cfg.Save();RefreshList();
             }),RemoveEntry(key,lampNames[id]))));

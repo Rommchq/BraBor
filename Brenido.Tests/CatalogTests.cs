@@ -33,7 +33,7 @@ public class CatalogTests
     [Fact]
     public void InventorySnapshot()
     {
-        if(Environment.GetEnvironmentVariable("BRABOR_CHECK_PARTS")!="1")return;
+        if(Environment.GetEnvironmentVariable("BRENIDO_CHECK_PARTS")!="1")return;
         var parts=Hardware.Inventory().ToList();
         Assert.Contains(parts,p=>p.Category=="Процессор");
         Assert.Contains(parts,p=>p.Category=="Накопитель");
@@ -45,7 +45,7 @@ public class CatalogTests
     [Fact]
     public async Task BluetoothDiscovery()
     {
-        if(Environment.GetEnvironmentVariable("BRABOR_CHECK_PARTS")!="1")return;
+        if(Environment.GetEnvironmentVariable("BRENIDO_CHECK_PARTS")!="1")return;
         var paired=await Windows.Devices.Enumeration.DeviceInformation.FindAllAsync(Windows.Devices.Bluetooth.BluetoothDevice.GetDeviceSelectorFromPairingState(true));
         Assert.NotNull(paired);
         var watcher=new Windows.Devices.Bluetooth.Advertisement.BluetoothLEAdvertisementWatcher{ScanningMode=Windows.Devices.Bluetooth.Advertisement.BluetoothLEScanningMode.Active};

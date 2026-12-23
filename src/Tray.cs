@@ -10,14 +10,21 @@ partial class Shell
     Task<Battery[]> polling;
     static bool Usb(Battery b) => b.Key.StartsWith("usb-g435") || b.Key.StartsWith("mouse-htm680");
     long usbTime = -10000;
-    async Task PollUsb()
+    async Task RefreshReadings()
     {
-        if (polling is { IsCompleted: false } || Environment.TickCount64 - usbTime < 10000) return;
+        var job=polling;
+        if(job is {IsCompleted:false})try{await job.WaitAsync(TimeSpan.FromSeconds(7));}catch{}
+        await Task.WhenAll(PollUsb(true),Scan(true),Task.Delay(400));
+    }
+    async Task PollUsb(bool force=false)
+    {
+        if (polling is { IsCompleted: false } || !force && Environment.TickCount64 - usbTime < 10000) return;
         usbTime = Environment.TickCount64;
         var job = polling = Task.WhenAll(Task.Run(() => Receiver.Read()), Task.Run(() => Pulsar.Read()));
         Battery[] result = null;
         try { result = await job.WaitAsync(TimeSpan.FromSeconds(7)); } catch { }
         if (polling != job || exit) return;
+        CheckFallback(result?.FirstOrDefault(b=>b?.Key.StartsWith("usb-g435")==true));
         cells.RemoveAll(Usb);
         if (result != null) { foreach (var measured in result.Where(x => x?.Fresh != null)) history[measured.Key] = (Number(measured), DateTime.Now); cells.AddRange(result.Where(b => b != null)); Audit.Write("USB levels: " + string.Join(",", result.Select(Number))); }
         UpdateTray(); if(page is 0 or 1)RefreshList(); if (pop?.IsVisible == true) Fill();
@@ -27,9 +34,9 @@ partial class Shell
     int failed;
     long next = 300000;
     static long Backoff(int n) => n switch { 1 => 30000, 2 => 60000, 3 => 120000, _ => 300000 };
-    async Task Scan()
+    async Task Scan(bool force=false)
     {
-        _ = PollUsb(); if (busy || Environment.TickCount64 - last < 10000) return; last = Environment.TickCount64; busy = true; rescan = false; var current = session;
+        if(!force)_ = PollUsb(); if (busy || !force && Environment.TickCount64 - last < 10000) return; last = Environment.TickCount64; busy = true; rescan = false; var current = session;
         ble?.Dispose();
         var reader = ble = new BleWatch(b =>
         {
@@ -57,7 +64,7 @@ partial class Shell
         busy = !job.IsCompleted; UpdateTray(); if(page is 0 or 1)RefreshList(); if (pop?.IsVisible == true) Fill();
         try { await job; } catch { } finally { busy = false; if (page == 1) Go(1); }
     }
-    void Toast(string msg) => icons.FirstOrDefault()?.ShowBalloonTip(5000, "BraBor", msg, Forms.ToolTipIcon.Info);
+    void Toast(string msg) => icons.FirstOrDefault()?.ShowBalloonTip(5000, "Brenido", msg, Forms.ToolTipIcon.Info);
     void Mode(string m) { cfg.Mode = m; cfg.Save(); UpdateTray(); if (page == 1) Go(1); }
     void UpdateTray()
     {
@@ -72,19 +79,30 @@ partial class Shell
             if (j >= icons.Count)
             {
                 var ni = new TrayIcon(hwnd, j, Popup, UpdateTray); icons.Add(ni);
-                var menu = new Forms.ContextMenuStrip(); menu.Items.Add("Открыть BraBor", null, (_, _) => Reveal());
+                var menu = new Forms.ContextMenuStrip(); menu.Items.Add("Открыть Brenido", null, (_, _) => Reveal());
                 menu.Items.Add("Микшер громкости",null,(_,_)=>Dispatcher.InvokeAsync(ShowTray,DispatcherPriority.ApplicationIdle));
                 var batteryMenu=new Forms.ToolStripMenuItem("Значки заряда");
                 foreach (var mode in modes) batteryMenu.DropDownItems.Add(mode,null,(_,_)=>Mode(mode));
                 menu.Items.Add(batteryMenu);
                 menu.Items.Add("Пауза на час", null, (_, _) => { cfg.Pause = DateTime.UtcNow.AddHours(1); cfg.Save(); });
-                menu.Items.Add("Живая подсветка",null,(_,_)=>{Reveal();Go(8);}); menu.Items.Add("Вернуть исходный свет", null, (_, _) => ReleaseColor()); menu.Items.Add("Выход", null, (_, _) => Quit()); ni.ContextMenuStrip = menu;
+                menu.Items.Add("Подсветка",null,(_,_)=>{Reveal();Go(4);}); menu.Items.Add("Вернуть исходный свет", null, (_, _) => ReleaseColor()); menu.Items.Add("Выход", null, (_, _) => Quit()); ni.ContextMenuStrip = menu;
 
             }
-            var icon = icons[j]; var cell = targets[j]; var s = normal ? "B" : cell?.Fresh?.ToString() ?? "—";
-            var tip = cell == null ? "BraBor" + (normal ? "" : " · нет данных") : cell.Name + " · " + s + (cell.Fresh == null ? "" : "%") + " · " + Detail(cell); tip = tip[..Math.Min(tip.Length, 120)];
+            var icon = icons[j]; var cell = targets[j]; var s = normal ? "BD" : cell?.Fresh?.ToString() ?? "—";
+            var tip = cell == null ? "Brenido" + (normal ? "" : " · нет данных") : cell.Name + " · " + s + (cell.Fresh == null ? "" : "%") + " · " + Detail(cell); tip = tip[..Math.Min(tip.Length, 120)];
             if (icon.Text != tip) icon.Text = tip;
             bool estimate = cell?.Fresh != null && cell.Key.StartsWith("usb-g435"); var stamp = s + estimate + cfg.Palette[j] + cfg.Shapes[j] + cfg.Mode; if ((string)icon.Tag == stamp) continue;
+            if (normal)
+            {
+                using var resource=Application.GetResourceStream(new Uri("pack://application:,,,/Brenido;component/Brenido.ico")).Stream;
+                using var mark=new D.Icon(resource,16,16);
+                var previous=icon.Icon;
+                icon.Icon=(D.Icon)mark.Clone();
+                previous?.Dispose();
+                icon.Tag=stamp;
+                icon.Visible=true;
+                continue;
+            }
             int side = (int)Math.Round(32 * Math.Max(1, VisualTreeHelper.GetDpi(this).DpiScaleX)); using var bmp = new D.Bitmap(side, side); using var g = D.Graphics.FromImage(bmp); g.ScaleTransform(side / 32f, side / 32f); g.Clear(new[] { D.Color.FromArgb(131, 214, 191), D.Color.LightSkyBlue, D.Color.Wheat }[cfg.Palette[j]]);
             using var font = new D.Font("Arial", s.Length == 3 ? 17 : 23, D.FontStyle.Bold, D.GraphicsUnit.Pixel);
             using var fmt = new D.StringFormat { Alignment = D.StringAlignment.Center, LineAlignment = D.StringAlignment.Center };
@@ -123,7 +141,7 @@ partial class Shell
         }
         if (cfg.Mode == "Несколько") for (int i = 0; i < Math.Min(3, cfg.Selected.Count); i++)
         {
-            int k = i; var item = cells.Find(c => c.Key == cfg.Selected[k]); var swatch = new Border { Background = Paint(new[] { "#B6A7FF", "#87CEFA", "#F5DEB3" }[cfg.Palette[k]]), CornerRadius = new(5), Padding = new(6), Child = T(new[] { "●", "■", "◢" }[cfg.Shapes[k]] + " " + Number(item), 15, Ink) };
+            int k = i; var item = cells.Find(c => c.Key == cfg.Selected[k]); var swatch = new Border { Background = Paint(new[] { "#83D6BF", "#87CEFA", "#F5DEB3" }[cfg.Palette[k]]), CornerRadius = new(5), Padding = new(6), Child = T(new[] { "●", "■", "◢" }[cfg.Shapes[k]] + " " + Number(item), 15, Ink) };
             Add(Row(item?.Name ?? "Нет связи", "Значок " + (k + 1), Bar(swatch, B("Цвет", () => { cfg.Palette[k] = (cfg.Palette[k] + 1) % 3; Mode(cfg.Mode); }), B("Форма", () => { cfg.Shapes[k] = (cfg.Shapes[k] + 1) % 3; Mode(cfg.Mode); }))));
         }
         var offline=VisibleCells().Where(x=>x.Fresh==null).ToArray();
@@ -131,7 +149,7 @@ partial class Shell
             foreach(var b in offline)Add(Row(b.Name,Detail(b),b.Key=="radio"?B("Bluetooth",()=>Open("ms-settings:bluetooth")):null));
         });
         foreach (var id in cfg.Selected.Where(id => !cells.Any(b => b.Key == id && b.Fresh!=null))) Add(Row("Сохранённая батарея", "Нет связи", B("Убрать", () => { cfg.Selected.Remove(id); Mode(cfg.Mode); })));
-        Add(B(busy ? "Проверка…" : "Обновить", () => _ = Scan()));
+        Add(B(busy ? "Проверка…" : "Обновить", async () => await RefreshReadings()));
         var low = Box("" + cfg.Low, 54); var crit = Box("" + cfg.Critical, 54);
         Add(Row("Предупреждения", "Низкий и критический заряд, %", Bar(low, crit, B("Сохранить", () =>
         {
