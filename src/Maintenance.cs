@@ -7,7 +7,7 @@ static class Releases
     internal record Package(Version Version,string Url,string Hash,long Size);
     static readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(45),MaxResponseContentBufferSize=64*1024*1024};
     internal const string Repo="https://github.com/Rommchq/BRENIDO";
-    static Releases()=>http.DefaultRequestHeaders.UserAgent.ParseAdd("Brenido/4.0");
+    static Releases()=>http.DefaultRequestHeaders.UserAgent.ParseAdd("Brenido/5.0");
     internal static Package Parse(string json)
     {
         using var doc=JsonDocument.Parse(json);
@@ -73,7 +73,7 @@ partial class Shell
     void Maintenance()
     {
         Add(Caption("Обновления"));
-        Add(Row(update==null?"BRENIDO 4.0":"Доступна "+update.Version,"GitHub · проверка SHA-256",
+        Add(Row(update==null?"BRENIDO 5.0":"Доступна "+update.Version,"GitHub · проверка SHA-256",
             Bar(B("Проверить",async()=>await CheckUpdate(true),true),B("Все версии",()=>Open(Releases.Repo+"/releases")))));
         var check=new CheckBox{Content="Проверять обновления при запуске",IsChecked=cfg.CheckUpdates,Foreground=White,Margin=new(0,4,0,10)};
         check.Click+=(_,_)=>{cfg.CheckUpdates=check.IsChecked==true;cfg.Save();};Add(check);

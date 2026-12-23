@@ -84,6 +84,9 @@ partial class Shell
                 var batteryMenu=new Forms.ToolStripMenuItem("Значки заряда");
                 foreach (var mode in modes) batteryMenu.DropDownItems.Add(mode,null,(_,_)=>Mode(mode));
                 menu.Items.Add(batteryMenu);
+                menu.Items.Add("Процессы",null,(_,_)=>{Reveal();hub=1;Go(6);});
+                menu.Items.Add("Игровой режим",null,(_,_)=>{Reveal();hub=4;Go(6);});
+                menu.Items.Add("Оверлей",null,(_,_)=>ToggleOverlay());
                 menu.Items.Add("Пауза на час", null, (_, _) => { cfg.Pause = DateTime.UtcNow.AddHours(1); cfg.Save(); });
                 menu.Items.Add("Подсветка",null,(_,_)=>{Reveal();Go(4);}); menu.Items.Add("Вернуть исходный свет", null, (_, _) => ReleaseColor()); menu.Items.Add("Выход", null, (_, _) => Quit()); ni.ContextMenuStrip = menu;
 

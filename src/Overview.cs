@@ -9,7 +9,11 @@ static class RustMeter
         internal int Gpu,Temperature,Watts,Clock;
         internal ulong Used,Vram;
         internal int Count,Active;
-        internal ulong Uptime;
+        internal ulong Uptime,Cache;
+        internal int Fan,MemClock;
+        internal unsafe fixed float Cores[32];
+        internal float Mhz;
+        internal double DiskRead,DiskWrite;
     }
     [StructLayout(LayoutKind.Sequential)]
     unsafe struct Entry
@@ -18,26 +22,37 @@ static class RustMeter
         internal float Cpu;
         internal ulong WorkingSet;
         internal fixed char Image[260];
+        internal ulong Born;
+        internal uint Parent;
+        internal int Tcp;
+        internal double Io,Gpu,Vram,Net;
     }
-    internal record ProcessRow(string Name,uint Pid,double Cpu,ulong Memory);
+    internal record ProcessRow(string Name,uint Pid,double Cpu,ulong Memory,ulong Born=0,uint Parent=0,int Tcp=-1,double Io=-1,double Gpu=-1,double Video=-1,double Net=-1);
     [DllImport("brenido_metrics.dll",CallingConvention=CallingConvention.Cdecl)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     static extern unsafe int sample_metrics(out Sample result,Entry* buffer,nuint length,int full);
     [DllImport("brenido_metrics.dll",CallingConvention=CallingConvention.Cdecl)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static extern void pause_metrics();
+    [DllImport("brenido_metrics.dll",CallingConvention=CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    static extern long app_control(uint pid,ulong born,uint action,nuint arg);
+    internal static long Control(ProcessRow p,uint action,nuint arg=0)=>app_control(p.Pid,p.Born,action,arg);
+    [DllImport("brenido_metrics.dll",CallingConvention=CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static extern double frame_lows(double[] values,nuint n,nuint permille);
     static readonly Lazy<Entry[]> buffer=new(()=>new Entry[2048]);
     static readonly object gate=new();
-    internal static unsafe (Sample data,ProcessRow[] rows) Read(bool full,bool tasks)
+    internal static unsafe (Sample data,ProcessRow[] rows) Read(bool full,bool tasks,bool light=false)
     {
         lock(gate){
             Entry empty=default;
             fixed(Entry* buf=tasks?buffer.Value:null){
-                if(sample_metrics(out var data,tasks?buf:&empty,tasks?2048u:0u,full?1:0)!=1)throw new IOException();
+                if(sample_metrics(out var data,tasks?buf:&empty,tasks?2048u:0u,full?(light&&!tasks?2:1):0)!=1)throw new IOException();
                 var result=new ProcessRow[data.Active];
                 for(int i=0;i<result.Length;i++){
                     var row=buf+i;
-                    result[i]=new(new string(row->Image,0,260).TrimEnd('\0'),row->Id,row->Cpu,row->WorkingSet);
+                    result[i]=new(new string(row->Image,0,260).TrimEnd('\0'),row->Id,row->Cpu,row->WorkingSet,row->Born,row->Parent,row->Tcp,row->Io,row->Gpu,row->Vram,row->Net);
                 }
                 return(data,result);
             }
@@ -139,45 +154,12 @@ partial class Shell
         var gpu=full?Chart("Видеокарта NVIDIA",Peach):null;
         Add(cards);
         var summary=T("Получение показаний…",12,Gray);
-        var processes=new StackPanel();
-        var filter=Box("",170);filter.ToolTip="Название процесса или PID";
-        var sort=new ComboBox{ItemsSource=new[]{"По CPU","По памяти","По имени"},SelectedIndex=0,Width=130,Padding=new(6)};
-        var rows=Array.Empty<RustMeter.ProcessRow>();
-        var caption=T("Процессы",14);
-        var table=new StackPanel();
-        var disclosure=Disclosure("Процессы",processes);disclosure.Header=caption;
-        void List(){
-            var selected=rows.Where(x=>x.Name.Contains(filter.Text,StringComparison.OrdinalIgnoreCase)||x.Pid.ToString().Contains(filter.Text));
-            var ordered=sort.SelectedIndex switch{1=>selected.OrderByDescending(x=>x.Memory),2=>selected.OrderBy(x=>x.Name),_=>selected.OrderByDescending(x=>x.Cpu)};
-            var visible=ordered.Take(30).ToArray();
-            for(int i=0;i<visible.Length;i++){
-                var item=visible[i];
-                if(i==table.Children.Count){
-                    var line=new DockPanel{Margin=new(0,2,0,2)};
-                    foreach(int width in new[]{96,72,65,0}){
-                        var t=T("",13,width==0?White:Gray);
-                        if(width!=0){t.Width=width;t.TextAlignment=TextAlignment.Right;DockPanel.SetDock(t,Dock.Right);}
-                        t.TextWrapping=TextWrapping.NoWrap;t.TextTrimming=TextTrimming.CharacterEllipsis;
-                        line.Children.Add(t);
-                    }
-                    table.Children.Add(line);
-                }
-                var lineItems=((DockPanel)table.Children[i]).Children;
-                ((TextBlock)lineItems[0]).Text=item.Memory==0?"—":$"{item.Memory/1048576d:N0} МиБ";
-                ((TextBlock)lineItems[1]).Text=item.Cpu<0?"—":$"{item.Cpu:F1}%";
-                ((TextBlock)lineItems[2]).Text=item.Pid.ToString();
-                ((TextBlock)lineItems[3]).Text=item.Name;
-            }
-            if(table.Children.Count>visible.Length)table.Children.RemoveRange(visible.Length,table.Children.Count-visible.Length);
-        }
-        long next=0,taskNext=0;bool pending=false;
+        var detailData=T("",13,Gray);
+        long next=0;bool pending=false;
         if(full){
             Add(summary);
-            processes.Children.Add(Bar(T("Поиск  "),filter,sort));
-            processes.Children.Add(T("До 30 строк  ·  имя, PID, CPU, рабочая память",12,Gray));
-            processes.Children.Add(table);Add(disclosure);
-            filter.TextChanged+=(_,_)=>List();sort.SelectionChanged+=(_,_)=>List();
-            disclosure.Expanded+=(_,_)=>{next=taskNext=0;Tick();};
+            Add(detailData);
+            Group("Логические процессоры",()=>Add(CorePanel()));
             Group("Диски",()=>{
                 foreach(var d in DriveInfo.GetDrives().Where(d=>d.DriveType==DriveType.Fixed&&d.IsReady)){
                     try{Add(Row(d.Name,$"Свободно {d.AvailableFreeSpace/1073741824d:F0} из {d.TotalSize/1073741824d:F0} ГиБ · {d.DriveFormat}"));}catch(IOException){}
@@ -189,8 +171,7 @@ partial class Shell
             var now=Environment.TickCount64;
             if(id!=generation||now<next||pending||!IsVisible||WindowState==WindowState.Minimized)return;
             monitoring=pending=true;next=now+(full?950:1900);
-            bool tasks=full&&disclosure.IsExpanded&&now>=taskNext;
-            if(tasks)taskNext=now+1900;
+            bool tasks=false;
             try{
                 var (v,items)=await Task.Run(()=>RustMeter.Read(full,tasks));
                 if(generation!=id)return;
@@ -207,7 +188,9 @@ partial class Shell
                 gpu(v.Gpu,Pct(v.Gpu),info.Count==0?"Нет данных NVML":string.Join("  ·  ",info));
                 var up=TimeSpan.FromMilliseconds(v.Uptime);
                 summary.Text=$"В работе {up.Days} д {up.Hours} ч {up.Minutes} мин     ·     История до 60 секунд";
-                if(tasks){rows=items;caption.Text=$"Процессы   ·   {v.Count}";List();}
+                detailData.Text=Extra(v);
+                UpdateCores(v);
+                Track(v);
             }catch(Exception e){summary.Text="Показания недоступны · "+e.Message;}
             finally{pending=false;}
         }

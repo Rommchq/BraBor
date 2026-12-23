@@ -8,6 +8,7 @@ partial class Shell
         hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(hwnd).AddHook((IntPtr h, int msg, IntPtr id, IntPtr data, ref bool handled) =>
         {
+            if(msg==0x312 && id==89){ToggleOverlay();handled=true;}
             if(msg==0x312 && id.ToInt32() is >=81 and <=83){
                 if(id==81)Reveal();
                 if(id==82)ShowTray();

@@ -84,6 +84,11 @@ public class PopupTests
                     Assert.True(((StackPanel)typeof(Shell).GetField("body",flags)!.GetValue(shell)!).Children.Count>=2);
 
                 }
+                for(int i=0;i<5;i++){
+                    typeof(Shell).GetField("hub",flags)!.SetValue(shell,i);
+                    typeof(Shell).GetMethod("Go",flags)!.Invoke(shell,[6]);
+                    root.Measure(new Size(1080,768));root.Arrange(new Rect(0,0,1080,768));root.UpdateLayout();
+                }
                 var header=(DockPanel)content.Children[0];
                 var controls=(Panel)header.Children[0];
                 var open=controls.Children.OfType<Button>().Single(b=>b.Content?.ToString()=="Открыть Brenido");

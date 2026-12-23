@@ -1,9 +1,9 @@
-﻿[Setup]
+[Setup]
 AppId=Brenido.Desktop
 AppName=Brenido
-AppVersion=4.0.0
+AppVersion=5.0.0
 AppPublisher=Brenido
-VersionInfoVersion=4.0.0.0
+VersionInfoVersion=5.0.0.0
 VersionInfoCompany=Brenido
 VersionInfoDescription=Brenido
 DefaultDirName={autopf}\Brenido

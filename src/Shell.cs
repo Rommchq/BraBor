@@ -4,6 +4,10 @@ global using System.Windows.Interop;
 using D = System.Drawing;
 class Settings
 {
+    public bool LogUsage {get;set;}
+    public int Corner {get;set;}
+    public int OsdSize {get;set;}=16;
+    public string GameExclude {get;set;}="Steam.exe, Discord.exe";
     public int[] LampLevels {get;set;}=[100,100];
     public ulong[] LampIds {get;set;}=[0,0];
     public bool[] LampSync {get;set;}=[false,false];
@@ -67,6 +71,7 @@ class Settings
             {s.LampIds=[0,0];s.LampSync=[false,false];s.LampScenes=[null,null];}
             if(s.Selected.Any(string.IsNullOrWhiteSpace)||s.Hidden?.Values.Any(v=>v==null)==true||
                s.MusicApps?.Length>1024)throw new InvalidDataException();
+            s.GameExclude??="";s.Corner=Math.Clamp(s.Corner,0,3);s.OsdSize=Math.Clamp(s.OsdSize,12,24);
             if(s.Keys?.Length!=3||s.Keys.Any(k=>k!=0&&(k<65||k>90))||s.MusicApps==null||s.AppVolumes==null||s.AppVolumes.Count>256||s.AppVolumes.Values.Any(x=>x is <0 or >100)||s.Fallback==null)throw new InvalidDataException();
             s.Hidden??=[];
             return s;
@@ -154,9 +159,9 @@ partial class Shell : Window
         saveLater.Tick+=(_,_)=>{saveLater.Stop();cfg.Save();};
         InstallSliders();
         SizeChanged += (_, _) => Menu();
-        pulse.Tick += (_, _) => { if (IsVisible) foreach (var m in meters) m(); }; Loaded += async (_, _) => { SetupKeys(); StartAudioRules(); StartRoom(); ResumeLights(); Watch(); if(cfg.CheckUpdates)_=CheckUpdate(false); Go(5); UpdateTray(); _ = Scan(); await Inventory(); };
+        pulse.Tick += (_, _) => { if (IsVisible) foreach (var m in meters) m(); }; Loaded += async (_, _) => { SetupKeys(); StartHub(); StartAudioRules(); StartRoom(); ResumeLights(); Watch(); if(cfg.CheckUpdates)_=CheckUpdate(false); Go(5); UpdateTray(); _ = Scan(); await Inventory(); };
         Closing += (_, e) => { if(syncing){if(!cfg.Tray)exit=true;e.Cancel=true;Dispatcher.InvokeAsync(()=>Hide());return;} if (polling is { IsCompleted: false } && (exit || !cfg.Tray)) { e.Cancel = true; exit = true; polling.ContinueWith(_ => Dispatcher.InvokeAsync(Close)); return; } if (!exit && cfg.Tray) { e.Cancel = true; Dispatcher.InvokeAsync(()=>{if(!exit)Hide();}); if (!cfg.Hint) { Toast("Brenido работает в трее. Перетащите значок из скрытых к часам."); cfg.Hint = true; cfg.Save(); } } };
-        Closed += (_, _) => { exit=true;StopMetrics();if(saveLater.IsEnabled){saveLater.Stop();cfg.Save();} DismissTray();foreach(var lamp in room)lamp?.Dispose();lifetime.Cancel(); ble?.Dispose(); kd.Dispose();ram.Close();ReleaseColor(true);headers.Close(); pulse.Stop(); clock.Stop(); speechTimer.Stop();AudioTick(true);DisposeAudio(); audio.Dispose(); foreach (var i in icons) { i.Dispose(); } Application.Current.Shutdown(); };
+        Closed += (_, _) => { exit=true;ShutdownHub();StopMetrics();if(saveLater.IsEnabled){saveLater.Stop();cfg.Save();} DismissTray();foreach(var lamp in room)lamp?.Dispose();lifetime.Cancel(); ble?.Dispose(); kd.Dispose();ram.Close();ReleaseColor(true);headers.Close(); pulse.Stop(); clock.Stop(); speechTimer.Stop();AudioTick(true);DisposeAudio(); audio.Dispose(); foreach (var i in icons) { i.Dispose(); } Application.Current.Shutdown(); };
         clock.Tick += (_, _) => { if (Environment.TickCount64 - usbTime >= 60000) _ = PollUsb(); UpdateTray(); if (rescan || Environment.TickCount64 - last >= next) _ = Scan(); }; clock.Start();
     }
     void Menu()
@@ -196,7 +201,7 @@ partial class Shell : Window
             case 3: MonitorPage(); break;
             case 4: Lighting(); break;
             case 5: Overview();break;
-            case 6: Metrics(true);Parts(true);PerformancePanel();break;
+            case 6: SystemHub();break;
             case 7: Options(); break;
         }
     }

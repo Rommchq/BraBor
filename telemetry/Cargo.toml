@@ -1,6 +1,6 @@
 [package]
 name = "brenido_metrics"
-version = "4.0.0"
+version = "5.0.0"
 edition = "2021"
 publish = false
 
@@ -8,7 +8,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation","Win32_System_SystemInformation","Win32_System_Threading","Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_Networking_WinSock","Win32_System_LibraryLoader","Win32_System_Diagnostics_ToolHelp","Win32_System_ProcessStatus"] }
+windows-sys = { version = "0.59", features = ["Win32_Security_WinTrust","Win32_Security_Cryptography","Win32_Security","Win32_System_Performance","Win32_System_RemoteDesktop","Win32_Foundation","Win32_System_SystemInformation","Win32_System_Threading","Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_Networking_WinSock","Win32_System_LibraryLoader","Win32_System_Diagnostics_ToolHelp","Win32_System_ProcessStatus"] }
 
 [profile.release]
 opt-level = "s"

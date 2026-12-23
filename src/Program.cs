@@ -10,6 +10,8 @@ class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if(args is ["--frames",var target,var nonce] && uint.TryParse(target,out var pid) && Guid.TryParseExact(nonce,"N",out var id))
+        { Environment.ExitCode=FramesLive.Worker(pid,id).GetAwaiter().GetResult();return; }
         if(args is ["--enable-memory"] or ["--disable-memory"]){Environment.ExitCode=MemoryTask.Configure(args[0]=="--enable-memory");return;}
         if(args is ["--memory-worker"]){Environment.ExitCode=NativeRam.Worker();return;}
         if (args.Length is 5 or 6 && args[0] == "ddc" && args[2] is "read" or "test" or "write")

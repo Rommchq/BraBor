@@ -1,3 +1,5 @@
+mod desktop;
+use desktop::*;
 use std::{
     collections::HashMap,
     mem::{size_of, zeroed},
@@ -31,6 +33,13 @@ pub struct Sample {
     count: i32,
     active: i32,
     uptime: u64,
+    cache: u64,
+    fan: i32,
+    mem_clock: i32,
+    cores: [f32; 32],
+    mhz: f32,
+    read: f64,
+    write: f64,
 }
 #[repr(C)]
 pub struct Task {
@@ -38,13 +47,22 @@ pub struct Task {
     cpu: f32,
     ram: u64,
     name: [u16; 260],
+    born: u64,
+    parent: u32,
+    tcp: i32,
+    io: f64,
+    gpu: f64,
+    video: f64,
+    net: f64,
 }
 
 #[derive(Default)]
 struct State {
     cpu: Option<(u64, u64)>,
     network: Option<(Instant, HashMap<u64, (u64, u64)>)>,
-    tasks: HashMap<(u32, u64), (Instant, u64)>,
+    tasks: HashMap<(u32, u64), (Instant, u64, Option<u64>)>,
+    counters: Option<Counters>,
+    traffic_by_connection: TcpHistory,
     gpu: Option<Nvidia>,
     tried: bool,
 }
@@ -117,6 +135,8 @@ impl State {
         let mut entry: PROCESSENTRY32W = zeroed();
         entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
         let mut next = HashMap::new();
+        let sockets = tcp_counts(&mut self.traffic_by_connection);
+        let (gpu, video) = self.counters.as_mut().unwrap().apps();
         let mut ok = Process32FirstW(handle, &mut entry);
         let now = Instant::now();
         let threads = GetActiveProcessorCount(0xffff).max(1) as f64;
@@ -131,12 +151,22 @@ impl State {
                     let id = (pid, ticks(born));
                     let time = ticks(kernel) + ticks(user);
                     let mut pct = -1.0;
-                    if let Some((then, prev)) = self.tasks.get(&id) {
+                    let mut io = -1.0;
+                    let mut stats: IO_COUNTERS = zeroed();
+                    let bytes = (GetProcessIoCounters(h, &mut stats) != 0).then(|| {
+                        stats
+                            .ReadTransferCount
+                            .saturating_add(stats.WriteTransferCount)
+                    });
+                    if let Some((then, prev, old_bytes)) = self.tasks.get(&id) {
                         let elapsed = now.duration_since(*then).as_secs_f64().max(0.001);
+                        if let (Some(b), Some(a)) = (bytes, *old_bytes) {
+                            io = b.saturating_sub(a) as f64 / elapsed
+                        }
                         pct = (time.saturating_sub(*prev) as f64 / 100000.0 / elapsed / threads)
                             .min(100.0);
                     }
-                    next.insert(id, (now, time));
+                    next.insert(id, (now, time, bytes));
                     if let Some(slot) = rows.get_mut(out.active as usize) {
                         let mut mem: PROCESS_MEMORY_COUNTERS = zeroed();
                         let len = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
@@ -150,6 +180,18 @@ impl State {
                             cpu: pct as f32,
                             ram,
                             name: entry.szExeFile,
+                            born: id.1,
+                            parent: entry.th32ParentProcessID,
+                            io,
+                            tcp: sockets
+                                .as_ref()
+                                .map_or(-1, |s| s.get(&pid).map_or(0, |x| x.0)),
+                            net: sockets
+                                .as_ref()
+                                .and_then(|s| s.get(&pid))
+                                .map_or(-1., |x| x.1),
+                            gpu: *gpu.get(&pid).unwrap_or(&-1.0),
+                            video: *video.get(&pid).unwrap_or(&-1.0),
                         };
                         out.active += 1;
                     }
@@ -237,7 +279,15 @@ impl Nvidia {
                 out.watts = (v / 1000) as i32;
             }
         }
+        if let Some(f) = symbol!(h, "nvmlDeviceGetFanSpeed", Power) {
+            if f(d, &mut v) == 0 {
+                out.fan = v as i32;
+            }
+        }
         if let Some(f) = symbol!(h, "nvmlDeviceGetClockInfo", Sensor) {
+            if f(d, 2, &mut v) == 0 {
+                out.mem_clock = v as i32;
+            }
             if f(d, 0, &mut v) == 0 {
                 out.clock = v as i32;
             }
@@ -283,11 +333,22 @@ pub unsafe extern "C" fn sample_metrics(
         temp: -1,
         watts: -1,
         clock: -1,
+        fan: -1,
+        mem_clock: -1,
+        cores: [-1.; 32],
+        read: -1.,
+        write: -1.,
         ..Default::default()
     };
     state.summary(&mut s);
     if full != 0 {
         state.traffic(&mut s);
+        if full == 1 {
+            state
+                .counters
+                .get_or_insert_with(|| Counters::new())
+                .read(&mut s);
+        }
         if !state.tried {
             state.gpu = Nvidia::open();
             state.tried = true;
@@ -295,7 +356,7 @@ pub unsafe extern "C" fn sample_metrics(
         if let Some(g) = &state.gpu {
             g.read(&mut s);
         }
-        if capacity > 0 {
+        if capacity > 0 && full == 1 {
             state.processes(std::slice::from_raw_parts_mut(tasks, capacity), &mut s);
         }
     }

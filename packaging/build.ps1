@@ -11,6 +11,12 @@ try {
     $stage=Join-Path $PWD ("out\stage-"+[guid]::NewGuid().ToString("N"))
     & $Dotnet publish src/Brenido.csproj -c Release --no-restore -o $stage
     if ($LASTEXITCODE) { throw "Publish failed" }
+    $pm=Join-Path $PWD "out/PresentMon-2.6.1-x64.exe"
+    if (!(Test-Path -LiteralPath $pm)) {
+        Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe" -OutFile $pm
+    }
+    if ((Get-FileHash $pm).Hash -ne "809C339627136CB618B1C702A330045614D90BED42A9A4C74F0D817D8142845A" -or (Get-AuthenticodeSignature $pm).Status -ne "Valid") { throw "Invalid PresentMon" }
+    Copy-Item -LiteralPath $pm -Destination (Join-Path $stage "PresentMon.exe")
     & $Compiler /Q "/DStage=$stage" packaging/Brenido.iss
     if ($LASTEXITCODE) { throw "Installer build failed" }
     Get-FileHash out/Brenido-Setup.exe

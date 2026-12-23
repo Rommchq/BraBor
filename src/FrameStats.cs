@@ -3,12 +3,20 @@ using Microsoft.VisualBasic.FileIO;
 
 record FrameStats(int Count,double Fps,double Low,double P99)
 {
+    internal double LowPointOne {get;init;}
     internal static FrameStats Measure(IEnumerable<double> millis)
     {
         var times=millis.Where(x=>double.IsFinite(x)&&x>0).OrderDescending().ToArray();
         if(times.Length<100)throw new InvalidDataException("Для расчёта нужно не менее 100 кадров.");
         int n=(int)Math.Ceiling(times.Length*.01);
-        return new(times.Length,1000/times.Average(),1000/times.Take(n).Average(),times[n-1]);
+        return new(times.Length,1000/times.Average(),RustMeter.frame_lows(times,(nuint)times.Length,10),times[n-1]){LowPointOne=RustMeter.frame_lows(times,(nuint)times.Length,1)};
+    }
+    internal static int Column(string[] fields,params string[] candidates){
+        foreach(var name in candidates){
+            int index=Array.FindIndex(fields,x=>string.Equals(x.Trim().Trim('"'),name,StringComparison.OrdinalIgnoreCase));
+            if(index>=0)return index;
+        }
+        return -1;
     }
     internal static FrameStats Read(string file)
     {
@@ -16,11 +24,9 @@ record FrameStats(int Count,double Fps,double Low,double P99)
         using var csv=new TextFieldParser(file);
         csv.SetDelimiters(",");
         var header=csv.ReadFields()??throw new InvalidDataException();
-        int column=Array.IndexOf(header,"MsBetweenPresents");
-        if(column<0)column=Array.IndexOf(header,"FrameTime");
-        if(column<0)column=Array.IndexOf(header,"MsBetweenDisplayChange");
+        int column=Column(header,"MsBetweenPresents","FrameTime","MsBetweenDisplayChange");
         if(column<0)throw new InvalidDataException("Нужен CSV PresentMon с длительностью кадров");
-        int process=Array.IndexOf(header,"ProcessID"),chain=Array.IndexOf(header,"SwapChainAddress");
+        int process=Column(header,"ProcessID"),chain=Column(header,"SwapChainAddress");
         var groups=new Dictionary<(string,string),List<double>>();
         while(!csv.EndOfData){
             var row=csv.ReadFields();
@@ -39,13 +45,16 @@ partial class Shell
     {
         Group("Производительность игры",()=>{
             var result=T("Выберите запись PresentMon. Если потоков несколько, используется поток с наибольшим числом кадров.",13,Gray);
+            FrameStats previous=null;
             Add(result);
             Add(B("Открыть CSV",async()=>{
                 var file=new Microsoft.Win32.OpenFileDialog{Filter="PresentMon|*.csv"};
                 if(file.ShowDialog(this)!=true)return;
                 try{
                     var data=await Task.Run(()=>FrameStats.Read(file.FileName));
-                    result.Text=$"{data.Count} кадров   ·   {data.Fps:F1} FPS   ·   1% low {data.Low:F1} FPS   ·   P99 {data.P99:F2} мс";
+                    result.Text=$"{data.Count} кадров   ·   {data.Fps:F1} FPS   ·   1% low {data.Low:F1} FPS   ·   0,1% low {data.LowPointOne:F1} FPS   ·   P99 {data.P99:F2} мс";
+                    if(previous!=null)result.Text+=$"\nК предыдущей записи    {(data.Fps/previous.Fps-1)*100:+0.0;-0.0;0}% FPS    ·    {(data.Low/previous.Low-1)*100:+0.0;-0.0;0}% 1% low";
+                    previous=data;
                 }catch(Exception e){result.Text=e.Message;}
             }));
         });
