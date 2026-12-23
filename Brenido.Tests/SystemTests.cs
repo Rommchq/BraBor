@@ -56,7 +56,7 @@ public class SystemTests
         if(Environment.GetEnvironmentVariable("BRENIDO_CHECK_PARTS")!="1")return;
         using var root=Process.Start(new ProcessStartInfo("python.exe","-c \"import sys,subprocess,time; p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']); print(p.pid,flush=True);time.sleep(30)\""){RedirectStandardOutput=true,CreateNoWindow=true,UseShellExecute=false})!;
         try{
-            int id=int.Parse(await root.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(4)));
+            int id=int.Parse(await root.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(4))??throw new InvalidOperationException());
             using var child=Process.GetProcessById(id);
             var rows=RustMeter.Read(true,true).rows;
             var tree=ProcessView.Descendants(rows.Single(x=>x.Pid==root.Id),rows);
@@ -67,7 +67,7 @@ public class SystemTests
     }
     [Fact]
     public void CaptureFixture(){
-        string file=Environment.GetEnvironmentVariable("BRENIDO_TEST_CSV");
+        var file=Environment.GetEnvironmentVariable("BRENIDO_TEST_CSV");
         if(!string.IsNullOrEmpty(file)){
             var f=FrameStats.Read(file);
             Assert.True(f.Fps>0&&f.LowPointOne>0&&f.Count>100);

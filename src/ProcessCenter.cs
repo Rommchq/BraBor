@@ -10,7 +10,7 @@ static class ProcessView
         var tree=new List<Row5>{root};
         for(int i=0;i<tree.Count;i++)
             foreach(var p in all.Where(x=>x.Parent==tree[i].Pid&&x.Born>=tree[i].Born))
-                if(seen.Add(p.Pid))tree.Add(p);
+                if(!p.Name.Equals("conhost.exe",StringComparison.OrdinalIgnoreCase)&&seen.Add(p.Pid))tree.Add(p);
         tree.Reverse();return tree.ToArray();
     }
     internal static Row5 Combine(IEnumerable<Row5> items)
