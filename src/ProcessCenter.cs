@@ -125,32 +125,50 @@ partial class Shell
             pager.Text=$"  {(sorted.Length==0?0:offset+1)}–{Math.Min(sorted.Length,offset+12)} из {sorted.Length}  ";
             prev.IsEnabled=offset>0;next.IsEnabled=offset+12<sorted.Length;
             for(int j=0;j<labels.Length;j++)((Button)header.Children[j]).Content=labels[j]+(j==sort?(desc?" ↓":" ↑"):"");
-            table.Children.Clear();
+            int index=0;
             foreach(var p in sorted.Skip(offset).Take(12)){
-                var grid=new Grid();Columns(grid);
                 var fields=new[]{p.Name,Percent(p.Cpu),MiB(p.Memory),Percent(p.Gpu),MiB(p.Video),IoRate(p.Io),p.Tcp<0?"—":p.Tcp.ToString(),p.Net<0?"—":Rate(p.Net),p.Pid==0?"···":p.Pid.ToString()};
-                for(int j=0;j<fields.Length;j++){
-                    var t=T(fields[j],13,j==0?White:Mint);t.TextWrapping=TextWrapping.NoWrap;t.TextTrimming=TextTrimming.CharacterEllipsis;
-                    t.TextAlignment=j==0?TextAlignment.Left:TextAlignment.Center;t.Margin=new(5,6,5,6);
-                    var heat=j switch{1=>p.Cpu,2=>p.Memory/41943040d,3=>p.Gpu,4=>p.Video/41943040d,5=>p.Io/1048576d,_=>0};
-                    var cell=new Border{Child=t,CornerRadius=new(5),Background=new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(heat*1.6,0,135),172,165,144))};
-                    Grid.SetColumn(cell,j);grid.Children.Add(cell);
+                if(table.Children.Count==index){
+                    var grid=new Grid();Columns(grid);
+                    for(int j=0;j<fields.Length;j++){
+                        var t=T("",13,j==0?White:Mint);t.TextWrapping=TextWrapping.NoWrap;t.TextTrimming=TextTrimming.CharacterEllipsis;
+                        t.TextAlignment=j==0?TextAlignment.Left:TextAlignment.Center;t.Margin=new(5,6,5,6);
+                        var cell=new Border{Child=t,CornerRadius=new(5)};
+                        Grid.SetColumn(cell,j);grid.Children.Add(cell);
+                    }
+                    var b=B("",()=>{});b.Margin=new(0,0,0,2);b.Padding=new(0);b.Background=Card;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;b.Content=grid;
+                    void Choose(){
+                        if(b.Tag is not Row5 selected)return;
+                        if(selected.Pid==0){group.IsChecked=false;search.Text=selected.Name[..selected.Name.LastIndexOf(" (")];return;}
+                        ProcessMenu(b,selected,rows);
+                    }
+                    b.Click+=(_,_)=>Choose();b.PreviewMouseRightButtonUp+=(_,e)=>{e.Handled=true;Choose();};
+                    table.Children.Add(b);
                 }
-                var b=B("",()=>{});b.Margin=new(0,0,0,2);b.Padding=new(0);b.Background=Card;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;b.Content=grid;
-                b.ToolTip=p.Name+" · "+(p.Pid==0?"Показать процессы":p.Pid.ToString());
-                void Choose(){if(p.Pid==0){group.IsChecked=false;search.Text=p.Name[..p.Name.LastIndexOf(" (")];return;}ProcessMenu(b,p,rows);}
-                b.Click+=(_,_)=>Choose();b.PreviewMouseRightButtonUp+=(_,e)=>{e.Handled=true;Choose();};
-                table.Children.Add(b);
+                var button=(Button)table.Children[index++];
+                if(button.Tag is not Row5 old || old.Pid!=p.Pid || old.Name!=p.Name)
+                    button.ToolTip=p.Name+" · "+(p.Pid==0?"Показать процессы":p.Pid.ToString());
+                button.Tag=p;
+                var cells=((Grid)button.Content).Children;
+                for(int j=0;j<fields.Length;j++){
+                    var cell=(Border)cells[j];var text=(TextBlock)cell.Child;
+                    if(text.Text!=fields[j])text.Text=fields[j];
+                    var heat=j switch{1=>p.Cpu,2=>p.Memory/41943040d,3=>p.Gpu,4=>p.Video/41943040d,5=>p.Io/1048576d,_=>0};
+                    var alpha=(byte)Math.Clamp(heat*1.6,0,135);
+                    if(alpha!=((cell.Background as SolidColorBrush)?.Color.A??0))
+                        cell.Background=alpha==0?null:new SolidColorBrush(Color.FromArgb(alpha,172,165,144));
+                }
             }
+            if(index<table.Children.Count)table.Children.RemoveRange(index,table.Children.Count-index);
             status.Text=rows.Length==0?"Ожидание показаний":$"Доступно процессов · {rows.Length}     Обновлено в {DateTime.Now:HH:mm:ss}";
         }
         async void Tick(){
             if(id!=generation||pending||hold||!IsVisible||WindowState==WindowState.Minimized||Environment.TickCount64<due||table.IsMouseCaptureWithin||menuOpen)return;
-            monitoring=true;pending=true;due=Environment.TickCount64+1800;
+            monitoring=true;pending=true;due=Environment.TickCount64+2800;
             try{
                 var types=mode.SelectedIndex is >=1 and <=3;
                 var data=await Task.Run(()=>{var v=RustMeter.Read(true,true);var win=types?v.rows.ToDictionary(p=>(p.Pid,p.Born),WindowType):null;return (v,win);});
-                if(id!=generation)return;
+                if(id!=generation||hold||menuOpen||table.IsMouseCaptureWithin)return;
                 rows=data.v.rows;Track(data.v.data);if(manageable.Count>5000)manageable.Clear();
                 if(data.win!=null){windowTypes.Clear();foreach(var pair in data.win)windowTypes[pair.Key]=pair.Value;}
                 Render();
